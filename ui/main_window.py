@@ -4,7 +4,7 @@ Main window of the Universal Installer.
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QComboBox, QGroupBox, QTextEdit, QLineEdit,
-    QMessageBox, QStackedWidget
+    QMessageBox, QStackedWidget, QFileDialog
 )
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QFont
@@ -15,8 +15,9 @@ from core.detector import detect_head_unit, HeadUnit
 from core.install_dispatcher import (
     check_nbt_evo, install_nbt_evo, check_nbt, install_nbt, InstallError
 )
-from core.version_checker import check_all, BUNDLED
+from core.version_checker import check_all, BUNDLED, download_asset
 from core.version import VERSION
+from pathlib import Path
 
 
 class VersionCheckWorker(QThread):
@@ -30,6 +31,21 @@ class VersionCheckWorker(QThread):
             self.finished.emit(status)
         except Exception as e:
             self.error.emit(str(e))
+
+
+class DownloadWorker(QThread):
+    """Downloads a selected release asset."""
+    finished = Signal(bool, str)
+    progress = Signal(int, int)
+
+    def __init__(self, url: str, dest: Path):
+        super().__init__()
+        self.url = url
+        self.dest = dest
+
+    def run(self):
+        ok = download_asset(self.url, self.dest, progress=self.progress.emit)
+        self.finished.emit(ok, str(self.dest) if ok else "Download failed")
 
 
 class MainWindow(QMainWindow):
@@ -86,14 +102,31 @@ class MainWindow(QMainWindow):
         ver_group = QGroupBox("Payload Versions")
         ver_layout = QVBoxLayout(ver_group)
         self.ver_labels = {}
+        self.ver_combos = {}
+        self.ver_download_btns = {}
+        self._release_data = {}  # key -> list of release dicts
+
         for key, label in [("nbt", "NBT"), ("nbt_evo", "NBT Evo ID4"), ("cic", "CIC")]:
             row = QHBoxLayout()
             row.addWidget(QLabel(f"{label}:"))
-            lbl = QLabel(f"bundled {BUNDLED.get(key, '?')}")
+            combo = QComboBox()
+            combo.setMinimumWidth(180)
+            combo.addItem(f"bundled {BUNDLED.get(key, '?')}")
+            combo.setEnabled(False)
+            self.ver_combos[key] = combo
+            row.addWidget(combo, 1)
+            lbl = QLabel(—)
             lbl.setStyleSheet("color: #444;")
+            lbl.setMinimumWidth(140)
             self.ver_labels[key] = lbl
-            row.addWidget(lbl, 1)
+            row.addWidget(lbl)
+            dl_btn = QPushButton("Download")
+            dl_btn.setEnabled(False)
+            dl_btn.clicked.connect(lambda checked=False, k=key: self.on_download(k))
+            self.ver_download_btns[key] = dl_btn
+            row.addWidget(dl_btn)
             ver_layout.addLayout(row)
+
         check_ver_btn = QPushButton("Check for updates")
         check_ver_btn.clicked.connect(self.on_check_versions)
         self.check_ver_btn = check_ver_btn
@@ -127,6 +160,7 @@ class MainWindow(QMainWindow):
 
         self.log_message("Ready. Select a head unit or press Detect.")
         self.version_worker = None
+        self.download_worker = None
 
     def log_message(self, text: str):
         self.log.append(text)
@@ -205,19 +239,84 @@ class MainWindow(QMainWindow):
         self.check_ver_btn.setText("Check for updates")
         for key, info in status.items():
             lbl = self.ver_labels.get(key)
-            if not lbl:
+            combo = self.ver_combos.get(key)
+            dl_btn = self.ver_download_btns.get(key)
+            if not lbl or not combo:
                 continue
+
+            releases = info.get("releases") or []
+            self._release_data[key] = releases
+
+            combo.blockSignals(True)
+            combo.clear()
+            if releases:
+                for r in releases:
+                    tag = r["tag_name"].lstrip("v")
+                    combo.addItem(tag, userData=r)
+                combo.setEnabled(True)
+                if dl_btn:
+                    dl_btn.setEnabled(True)
+            else:
+                combo.addItem("unavailable")
+                combo.setEnabled(False)
+                if dl_btn:
+                    dl_btn.setEnabled(False)
+            combo.blockSignals(False)
+
             if info["latest"] == "unavailable":
-                lbl.setText(f"bundled {info['bundled']}  ·  latest unavailable")
+                lbl.setText("unavailable")
                 lbl.setStyleSheet("color: #888;")
             elif info["up_to_date"]:
-                lbl.setText(f"bundled {info['bundled']}  ·  up to date")
+                lbl.setText("up to date")
                 lbl.setStyleSheet("color: #2a7;")
             else:
-                lbl.setText(f"bundled {info['bundled']}  ·  newer: {info['latest']}")
+                lbl.setText(f"newer: {info['latest']}")
                 lbl.setStyleSheet("color: #c60;")
-            self.log_message(f"{info['name']}: bundled {info['bundled']}, latest {info['latest']}")
-        self.log_message("Version check complete. Open the release page to download an update if needed.")
+            self.log_message(f"{info['name']}: bundled {info['bundled']}, latest {info['latest']} ({len(releases)} releases)")
+        self.log_message("Version check complete. Select a version and press Download.")
+
+    def on_download(self, key: str):
+        if self.download_worker and self.download_worker.isRunning():
+            QMessageBox.information(self, "Download", "A download is already in progress.")
+            return
+        combo = self.ver_combos.get(key)
+        if not combo or combo.count() == 0:
+            return
+        release = combo.currentData()
+        if not release or not release.get("assets"):
+            QMessageBox.warning(self, "Download", "No downloadable assets for this release.")
+            return
+
+        # Prefer the first asset (most releases have a single zip/exe)
+        asset = release["assets"][0]
+        default_name = asset.get("name") or f"{key}-{release['tag_name']}.zip"
+        dest, _ = QFileDialog.getSaveFileName(
+            self, "Save payload", default_name, "All files (*)"
+        )
+        if not dest:
+            return
+
+        self.log_message(f"Downloading {asset['name']} → {dest}")
+        btn = self.ver_download_btns.get(key)
+        if btn:
+            btn.setEnabled(False)
+            btn.setText("Downloading…")
+
+        self.download_worker = DownloadWorker(asset["url"], Path(dest))
+        self.download_worker.finished.connect(lambda ok, msg, k=key: self.on_download_finished(k, ok, msg))
+        self.download_worker.start()
+
+    def on_download_finished(self, key: str, ok: bool, message: str):
+        btn = self.ver_download_btns.get(key)
+        if btn:
+            btn.setEnabled(True)
+            btn.setText("Download")
+        if ok:
+            self.log_message(f"Downloaded: {message}")
+            QMessageBox.information(self, "Download", f"Saved to:\n{message}")
+        else:
+            self.log_message(f"Download failed: {message}")
+            QMessageBox.warning(self, "Download", message)
 
     def on_versions_error(self, message: str):
         self.check_ver_btn.setEnabled(True)

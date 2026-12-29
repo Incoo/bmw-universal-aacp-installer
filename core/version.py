@@ -36,5 +36,5 @@ CREDITS = [
     },
 ]
 
-INSTALLER_AUTHOR = "Nikas Bartušas (Incoo)"
+INSTALLER_AUTHOR = "Incoo"
 INSTALLER_URL = "https://github.com/Incoo/bmw-universal-aacp-installer"

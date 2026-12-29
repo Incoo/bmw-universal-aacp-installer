@@ -115,7 +115,7 @@ class MainWindow(QMainWindow):
             combo.setEnabled(False)
             self.ver_combos[key] = combo
             row.addWidget(combo, 1)
-            lbl = QLabel(—)
+            lbl = QLabel("—")
             lbl.setStyleSheet("color: #444;")
             lbl.setMinimumWidth(140)
             self.ver_labels[key] = lbl
@@ -287,7 +287,6 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Download", "No downloadable assets for this release.")
             return
 
-        # Prefer the first asset (most releases have a single zip/exe)
         asset = release["assets"][0]
         default_name = asset.get("name") or f"{key}-{release['tag_name']}.zip"
         dest, _ = QFileDialog.getSaveFileName(

@@ -14,14 +14,14 @@ This installer is a convenience wrapper. The real work lives in the upstream pro
 - **CIC** — [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)
 - **CIC coding** — EWESB Coder (copie_scr.sh + CFW)
 
-Installer by Nikas Bartušas (Incoo).
+Installer by Incoo.
 
 ## Features
 
 - System selector (Auto-detect / CIC_HIGH / NBT / NBT Evo ID4)
 - ENET connection fields for NBT / NBT Evo
 - CIC USB stick preparation window (coding / combined / CarPlay / Android Auto)
-- Async GitHub version checker (compares bundled payloads to latest releases)
+- Async GitHub version checker with per-system dropdowns to select a release and download the asset for installation.
 - About dialog with credits
 - Single-file Windows EXE build
 

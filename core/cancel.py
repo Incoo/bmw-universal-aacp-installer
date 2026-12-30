@@ -15,7 +15,7 @@ class Cancel:
         self._event.set()
         with self._lock:
             closers, self._closers = self._closers, []
-        for close in closers:
+        for close in reversed(closers):      # the last thing opened is closed first
             self._try(close)
 
     def is_set(self) -> bool:

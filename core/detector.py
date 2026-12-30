@@ -139,7 +139,9 @@ def _connect(paramiko, host: str, port: int, password: str, cancel: Cancel):
         client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         try:
             line = socket.create_connection((host, port), timeout=10)
-            cancel.on_cancel(lambda line=line: line.shutdown(socket.SHUT_RDWR))
+            # Closing the client ends paramiko's wait. Shutting down the socket would not: Windows does not wake a reader
+            cancel.on_cancel(line.close)
+            cancel.on_cancel(client.close)
             client.connect(host, port=port, username="root", password=password, look_for_keys=False,
                            allow_agent=False, timeout=15, banner_timeout=60, auth_timeout=60,
                            disabled_algorithms=disabled, sock=line)

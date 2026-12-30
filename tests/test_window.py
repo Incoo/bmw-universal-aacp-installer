@@ -89,3 +89,17 @@ def test_coding_is_a_stick_and_not_a_head_unit(window):
     assert cic._choice()[0] == "menu" and cic.options.isEnabled()
     cic.coding_radio.setChecked(True)
     assert cic._choice()[0] == "coding" and not cic.options.isEnabled() and "WRITE" in cic.steps.text()
+
+
+def test_ssh_test_button_reports_result(window, monkeypatch):
+    from core.detector import SshStatus
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    monkeypatch.setattr(main_window, "ssh_test",
+                        lambda *a: SshStatus(reachable=True, port=22, authenticated=True, ready=True,
+                                             message="SSH is open and the password works.", facts=["Host: x"]))
+    window.pass_edit.setText("secret")
+    window.ssh_btn.click()
+    window.wait()
+    assert "SSH is open" in window.log_view.toPlainText()
+    assert window.facts == ["Host: x"]
+    assert "secret" not in "".join(window.lines)

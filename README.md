@@ -40,7 +40,7 @@ It gets the right installer from the project that makes it, checks the download 
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/car.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Ready for the car</b><br>Download everything at home. At the car you need no internet.</td>
-<td valign="top"><img src="docs/images/icons/wrench.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Help when it goes wrong</b><br>Clear reasons when Detect fails, and a problem report you can attach to an issue.</td>
+<td valign="top"><img src="docs/images/icons/wrench.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Help when it goes wrong</b><br>A read-only <b>Test SSH</b> check, clear reasons when it fails, and a problem report you can attach to an issue.</td>
 </tr>
 </table>
 
@@ -144,6 +144,7 @@ the other.
 | **"This PC is not connected to the car"** | Check both ends of the ENET cable and the ignition, then wait a minute |
 | **"Nothing answers at" the IP address** | Check the ignition and the IP address. A firewall on the PC can also be the reason |
 | **"SSH is closed on it"** | Open SSH on the head unit first. The project's instructions say how |
+| **Not sure SSH is ready?** | Press **Test SSH** on the Install page. It only checks the port and password, and changes nothing |
 | **The password is not accepted** | It has to be the head unit's root password |
 | **Detect says "Unknown"** | It is not one of the supported units, or not one it knows. Do not install |
 | **My stick is not listed** | Press **Refresh**. Windows has to show it as a removable drive |

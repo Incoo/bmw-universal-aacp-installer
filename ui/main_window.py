@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from core import report, settings
 from core import version_checker as versions
 from core.cancel import Cancel
-from core.detector import HeadUnit, detect_head_unit
+from core.detector import HeadUnit, detect_head_unit, ssh_test
 from core.install_dispatcher import launch, prepare_installer
 from core.systems import GUIDE, STICK, SYSTEMS
 from core.updates import newer_version
@@ -244,12 +244,22 @@ class MainWindow(QMainWindow):
         self.pass_edit = QLineEdit()
         self.pass_edit.setEchoMode(QLineEdit.Password)
         row.addWidget(self.pass_edit, 1)
+        self.ssh_btn = QPushButton("Test SSH")
+        self.ssh_btn.setToolTip("Checks that SSH is open and the root password works. Changes nothing.")
+        self.ssh_btn.clicked.connect(self.on_ssh_test)
+        row.addWidget(self.ssh_btn)
         detect = QPushButton("Detect")
         detect.clicked.connect(self.on_detect)
         self.pass_edit.returnPressed.connect(self.on_detect)
         row.addWidget(detect)
         box.addLayout(row)
-        box.addWidget(muted("Only reads from the head unit. SSH must already be open. A CIC cannot be detected this way."))
+        box.addWidget(muted("Both only read from the head unit; they change nothing. A CIC cannot be reached this way."))
+        self.ssh_help = QLabel('SSH not open yet? It has to be unlocked on the head unit first \u2014 this program does '
+                               'not do that. See your project\u2019s instructions (the "Check first" box above).')
+        self.ssh_help.setProperty("muted", True)
+        self.ssh_help.setWordWrap(True)
+        self.ssh_help.setOpenExternalLinks(True)
+        box.addWidget(self.ssh_help)
         layout.addWidget(group)
 
         row = QHBoxLayout()
@@ -287,6 +297,26 @@ class MainWindow(QMainWindow):
         self.install_btn.setText(button)
         self.needs.setText("<b>Check first</b><br>" + "<br>".join("•&nbsp; " + need for need in system.needs)
                            + f"<br><a href='{system.guide_url}' style='color:#8db8ff;'>The project's instructions</a>")
+
+    def on_ssh_test(self):
+        host, password = self.ip_edit.text().strip(), self.pass_edit.text()
+        cancel = Cancel()
+
+        def done(status):
+            self.facts = status.facts
+            self.say(status.message)
+            if status.ready:
+                QMessageBox.information(self, "SSH is open", status.message)
+            elif status.reachable and not status.authenticated:
+                QMessageBox.warning(self, "Wrong password", status.message
+                                    + "\n\nThe head unit was reached and SSH is open, but the root password did not work.")
+            else:
+                QMessageBox.warning(self, "SSH not reachable", status.message
+                                    + "\n\nIf the cable and IP address are right, SSH is probably not unlocked on the "
+                                    "head unit yet. See the \"Check first\" box for the project\u2019s instructions.")
+
+        self.start(f"Testing SSH at {host}\u2026",
+                   lambda log, progress: ssh_test(host, password, log, cancel), done, cancel)
 
     def on_detect(self):
         host, password = self.ip_edit.text().strip(), self.pass_edit.text()

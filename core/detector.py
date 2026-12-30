@@ -35,6 +35,16 @@ class Detection:
     facts: list = field(default_factory=list, compare=False)        # what was looked at, for the problem report
 
 
+@dataclass
+class SshStatus:
+    reachable: bool             # a device answers at the host at all
+    port: Optional[int]         # the SSH port that answered, None if none did
+    authenticated: bool         # the root password worked
+    message: str                # one line to show the user
+    facts: list = field(default_factory=list)
+    ready: bool = False         # reachable, a port answered, and the password worked
+
+
 class DetectError(Exception):
     pass
 
@@ -155,6 +165,43 @@ def _connect(paramiko, host: str, port: int, password: str, cancel: Cancel):
             cancel.check()
             error = e
     raise DetectError(f"Something answers at {host}:{port}, but not like a head unit's SSH: {error}")
+
+
+def ssh_test(host: str, password: str, log: Callable[[str], None] = print,
+             cancel: Optional[Cancel] = None) -> SshStatus:
+    """Read-only check that SSH is open and the root password works. Writes nothing to the head unit."""
+    cancel = cancel or Cancel()
+    facts = [f"Host: {host}"]
+    try:
+        ipaddress.IPv4Address(host)
+    except ValueError as e:
+        raise DetectError(f"\"{host}\" is not an IP address. The usual one is {DEFAULT_HOST}.") from e
+    try:
+        import paramiko
+    except ImportError as e:
+        raise DetectError("paramiko is missing: pip install -r requirements.txt") from e
+
+    try:
+        port = _find_port(host, cancel)
+    except DetectError as e:
+        # no port answered: say whether there is a device at all, without claiming SSH is the problem
+        facts.append(f"No SSH port of {SSH_PORTS} answered")
+        return SshStatus(reachable=False, port=None, authenticated=False, message=str(e), facts=facts)
+
+    log(f"SSH answers at {host}:{port}")
+    facts.append(f"SSH port {port} answered")
+    try:
+        client = _connect(paramiko, host, port, password, cancel)
+    except DetectError as e:
+        # the port answered, so SSH is open; the password or the banner was the problem
+        wrong_password = "password" in str(e).lower()
+        facts.append("Password accepted: no" if wrong_password else f"SSH handshake failed: {e}")
+        return SshStatus(reachable=True, port=port, authenticated=False, message=str(e), facts=facts)
+    client.close()
+    facts.append("Password accepted: yes")
+    return SshStatus(reachable=True, port=port, authenticated=True, ready=True,
+                     message=f"SSH is open at {host}:{port} and the root password works. You are ready to install.",
+                     facts=facts)
 
 
 def detect_head_unit(host: str, password: str, log: Callable[[str], None] = print,

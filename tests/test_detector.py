@@ -121,3 +121,23 @@ def test_cancel_ends_a_silent_connection(monkeypatch):
 def test_wrong_password(server):
     with pytest.raises(d.DetectError, match="password"):
         d.detect_head_unit("127.0.0.1", "wrong", lambda _: None)
+
+
+def test_ssh_test_passes(server):
+    status = d.ssh_test("127.0.0.1", "right", lambda _: None)
+    assert status.ready and status.reachable and status.authenticated
+    assert "Password accepted: yes" in status.facts
+
+
+def test_ssh_test_wrong_password(server):
+    status = d.ssh_test("127.0.0.1", "wrong", lambda _: None)
+    assert status.reachable and not status.authenticated and not status.ready
+    assert "password" in status.message.lower()
+
+
+def test_ssh_test_not_reachable(monkeypatch):
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    monkeypatch.setattr(d, "SSH_PORTS", (port,))
+    status = d.ssh_test("127.0.0.1", "x", lambda _: None)
+    assert not status.reachable and status.port is None and not status.ready

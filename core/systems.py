@@ -30,7 +30,7 @@ class System:
 
 SYSTEMS = {s.key: s for s in (
     System("nbt", "NBT", "valinet", "nbt-aacp", LAUNCH,
-           r"NBT-AndroidAuto-Installer-.+-windows\.zip"),
+           r"NBT-AndroidAuto-Installer-.+(-windows\.zip|\.exe)"),       # .exe: up to 2026.12.29.199
     System("nbt_evo", "NBT Evo ID4", "cars-done", "NBT-EVO-ID4-AACP", LAUNCH,
            r"NBT-Evo-ID4-Installer-.+\.exe"),
     System("cic", "CIC_HIGH", "wdijahah", "bmw-cic-mmi", STICK,

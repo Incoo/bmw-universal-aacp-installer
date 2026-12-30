@@ -1,80 +1,205 @@
-# BMW Universal AACP Installer
+<div align="center">
 
-**One Windows installer for Apple CarPlay and Android Auto on BMW head units.**
+<h1><img src="docs/images/hero.jpg" width="100%" alt="BMW Universal AACP Installer: one installer for CarPlay and Android Auto on CIC, NBT, NBT Evo ID4 and EntryNav2"></h1>
 
-CIC_HIGH · NBT · NBT Evo ID4 · EntryNav2 CarPlay · EntryNav2 Android Auto
+[![Head units](https://img.shields.io/badge/head%20units-CIC%20%7C%20NBT%20%7C%20Evo%20ID4%20%7C%20EntryNav2-8e5cf7)](#compatibility)
+[![Platform](https://img.shields.io/badge/runs%20on-Windows-0a84ff)](#install)
+[![Status](https://img.shields.io/badge/status-not%20tried%20in%20a%20car%20yet-d29922)](#status)
+[![Licence](https://img.shields.io/badge/licence-MIT-5b7083)](LICENSE)
 
-## What you get
+[![Does it work in my car?](https://img.shields.io/badge/Does%20it%20work%20in%20my%20car%3F-0a84ff?style=for-the-badge)](#compatibility)
+[![Install](https://img.shields.io/badge/Install-2ea44f?style=for-the-badge)](#install)
+[![CIC USB stick](https://img.shields.io/badge/CIC%20USB%20stick-8e5cf7?style=for-the-badge)](#cic)
+[![Troubleshooting](https://img.shields.io/badge/Troubleshooting-d07f00?style=for-the-badge)](#troubleshooting)
+[![Report a problem](https://img.shields.io/badge/Report%20a%20problem-cf222e?style=for-the-badge)](../../issues/new)
 
-One Windows program that finds the right installer for your head unit, downloads it from the original project, checks it and starts it.
+**One Windows program for CarPlay and Android Auto on BMW head units.**<br>
+It gets the right installer from the project that makes it, checks the download and starts it.
 
-- **Install**: pick or detect the head unit, then install or update
-- **CIC USB Stick**: prepare, verify or clear a FAT32 stick for the CIC
-- **Payload Versions**: what is on the car, what is downloaded, and what is online
-- **About**: version and credits
+</div>
 
-This program never writes to a head unit itself. The upstream installers do that, with their own safety checks.
+> [!IMPORTANT]
+> A free hobby project, not connected to BMW. Changing a head unit can leave it unusable, and you do it
+> **at your own risk**. Please read the [disclaimer](#disclaimer) before you start.
 
-## Does it work in my car?
+<a name="features"></a>
+## <img src="docs/images/icons/box.svg" width="28" align="top" alt=""> What you get
 
-| Head unit | iDrive | How it installs |
-|-----------|--------|-----------------|
-| CIC_HIGH | 3 | USB stick prepared here |
-| NBT | 4 | valinet's installer, over ENET |
-| NBT Evo ID4 | 4 | cars-done's installer, over ENET |
-| EntryNav2 CarPlay | EntryEvo | oguzkarcan's installer, over ENET |
-| EntryNav2 Android Auto | EntryEvo | by hand over SSH: opens the project's instructions |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/icons/layers.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Five systems, one window</b><br>Pick your head unit. The program knows which project it needs and which file to download.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/search.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Finds out what you have</b><br>Detect recognises an NBT or NBT Evo over the ENET cable, and the version installed on it.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/images/icons/shield.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Checked downloads</b><br>Each file is compared with the SHA-256 on GitHub, and checked again every time it is used.</td>
+<td valign="top"><img src="docs/images/icons/usb.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>CIC sticks made for you</b><br>Prepare, verify or clear a stick. Every file is read back, and your own files stay on it.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/images/icons/eye.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Hands off the head unit</b><br>This program only reads from it. Installing is left to the original installers and their safety checks.</td>
+<td valign="top"><img src="docs/images/icons/download.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Your choice of version</b><br>Stable releases come first. Older ones and pre-releases are in the list too.</td>
+</tr>
+</table>
 
-ENET installs need root access over SSH. This program does not open it for you.
+<table>
+<tr>
+<td width="50%"><img src="docs/images/app-cic.png" width="100%" alt="The CIC USB Stick page: choice of stick, content and CarPlay options"></td>
+<td width="50%"><img src="docs/images/app-versions.png" width="100%" alt="The Payload Versions page: for each head unit the version on the car, downloaded and online"></td>
+</tr>
+<tr>
+<td align="center">A stick for the CIC</td>
+<td align="center">What is on the car, on the PC and online</td>
+</tr>
+</table>
 
-## Install
+<a name="compatibility"></a>
+## <img src="docs/images/icons/car.svg" width="28" align="top" alt=""> Does it work in my car?
 
-1. Get the EXE from [Releases](https://github.com/Incoo/bmw-universal-aacp-installer/releases), or [build it](#building-windows).
-2. Run it on a Windows PC. Connect to the internet once, to download the package, before you go to the car.
+| Head unit | iDrive | How it installs | The project behind it |
+|---|:---:|---|---|
+| **CIC_HIGH** | 3 | ![USB stick](https://img.shields.io/badge/USB%20stick-8e5cf7?style=flat-square) | [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) |
+| **NBT** | 4 | ![its own installer](https://img.shields.io/badge/its%20own%20installer-2ea44f?style=flat-square) | [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp) |
+| **NBT Evo ID4** | 4 | ![its own installer](https://img.shields.io/badge/its%20own%20installer-2ea44f?style=flat-square) | [cars-done/NBT-EVO-ID4-AACP](https://github.com/cars-done/NBT-EVO-ID4-AACP) |
+| **EntryNav2 CarPlay** | EntryEvo | ![its own installer](https://img.shields.io/badge/its%20own%20installer-2ea44f?style=flat-square) | [oguzkarcan/EntryNav2-CarPlay](https://github.com/oguzkarcan/EntryNav2-CarPlay) |
+| **EntryNav2 Android Auto** | EntryEvo | ![by hand](https://img.shields.io/badge/by%20hand-d29922?style=flat-square) | [Jiraiya43/EntryNav2-Android-Auto](https://github.com/Jiraiya43/EntryNav2-Android-Auto) |
+| NBT Evo with iDrive 5 or 6 | 5, 6 | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | |
 
-**NBT / NBT Evo ID4 / EntryNav2 CarPlay**
+Whether your exact car and software version work is decided by the project behind it. Look there before you install.
 
-1. Choose the head unit. If you are not sure, connect the ENET cable, enter the IP address (default `169.254.199.99`) and root password, and press **Detect**. It only reads.
-2. Press **Install / Update**. The upstream installer opens; enter the IP address and password there.
+> [!NOTE]
+> **CIC and Android Auto:** the CIC releases 2026.12.16 and 2026.12.19-pr2 contain CarPlay only. The program tells you what
+> the release you picked contains.
 
-**CIC_HIGH**
+<a name="status"></a>
+### Status
 
-1. Open **CIC USB Stick**, plug in a FAT32 stick and press **Prepare stick**. Every file is read back afterwards.
-2. Follow the steps shown in the program.
+The program has automated tests, and downloading and preparing a stick were tried with the real packages.
+**Nobody has reported it from Windows or from a car yet.** If you try it, [tell us how it went](../../issues/new).
 
-What the CIC menu offers depends on the release: 2026.12.16 and 2026.12.19-pr2 contain CarPlay but not Android Auto. The program tells you.
+<a name="install"></a>
+## <img src="docs/images/icons/download.svg" width="28" align="top" alt=""> Install
 
-CarPlay and Android Auto on the CIC also need identity files that no release contains (`MFI/` and `AAHU.CRT` / `AAHU.KEY`). The program tells you if they are missing and never deletes yours.
+> [!WARNING]
+> Park the car, switch the ignition on and make sure the battery is well charged. Know who could restore the head unit if
+> something goes wrong.
 
-## Payload versions
+### Before you start
 
-**Check online versions** lists the releases on GitHub. The newest stable release is preselected, or the newest pre-release if a project has no stable one.
+- **A Windows PC.** The original installers it starts are Windows programs.
+- **Internet, once.** Download the package at home, then go to the car.
+- **For NBT, NBT Evo and EntryNav2:** an ENET cable and **root access over SSH**. This program does not open SSH for you.
+- **For the CIC:** a FAT32 USB stick.
+- **Coding:** some head units need it first. The project behind yours explains which.
 
-**Download** saves the file to `temp/<system>/` next to the EXE and compares it with the SHA-256 on GitHub. If that folder cannot be written, `%LOCALAPPDATA%` is used. The file is checked again before every use.
+### Get the program
 
-## Building (Windows)
+There is no ready-made EXE yet. [Build it yourself](#building): it is one command. Finished versions will be on the
+[Releases](../../releases) page.
+
+### NBT, NBT Evo ID4 and EntryNav2 CarPlay
+
+1. **Choose your head unit** on the **Install** page. Not sure? Connect the ENET cable, enter the IP address (usually
+   `169.254.199.99`) and the root password, and press **Detect**.
+2. **Press Install / Update.** The original installer is downloaded, checked and opened.
+3. **Go on in its window.** Enter the IP address and password there and follow its steps.
+
+### EntryNav2 Android Auto
+
+This project has no Windows installer. **Open instructions** takes you to its guide, and **Payload Versions** downloads the
+package you need for it.
+
+<a name="cic"></a>
+### CIC, with a USB stick
+
+1. **Plug in a FAT32 stick** and open **CIC USB Stick**. Only removable drives are listed.
+2. **Set the options:** which side the driver sits on, and whether CarPlay opens by itself.
+3. **Press Prepare stick**, then eject it in Windows.
+4. **In the car,** wait until the CIC has fully started, then plug the stick into the glovebox.
+5. **Follow the menu** on the screen. Leave the stick in until the menu closes or the CIC restarts.
+
+| Also good to know | |
+|---|---|
+| **Identity files** | CarPlay needs `MFI/certificate.p7b` and `MFI/identity.pk8`, Android Auto needs `AAHU.CRT` and `AAHU.KEY`. No release contains them. The program says so if they are missing, and never deletes yours |
+| **Coding stick (EWESB)** | The files are not included. Put `copie_scr.sh` and `CFW` into `payloads/cic/coding` next to the program |
+| **Verify stick** | Compares every file with the package, using the options you have set |
+| **Clear stick** | Removes the installer's files and leaves everything else |
+
+<a name="troubleshooting"></a>
+## <img src="docs/images/icons/wrench.svg" width="28" align="top" alt=""> Troubleshooting
+
+| What happens | What to try |
+|---|---|
+| **Nothing answers at the IP address** | Check the cable and the ignition, and that SSH is open on the head unit |
+| **The password is not accepted** | It has to be the head unit's root password |
+| **Detect says "Unknown"** | It is not one of the supported units, or not one it knows. Do not install |
+| **My stick is not listed** | Press **Refresh**. Windows has to show it as a removable drive |
+| **"The CIC reads FAT32 only"** | Format the stick as FAT32. That erases it |
+| **GitHub's request limit is reached** | Wait an hour. What you have already downloaded still works |
+| **Windows or the antivirus warns** | The original installers are not signed. Compare the SHA-256 with the project's release page before you decide |
+| **The original installer shows an error** | Ask at the project behind it, they know their installer best |
+
+Anything else? [Open an issue](../../issues/new) with your head unit and the text from the log at the bottom of the window.
+
+<a name="building"></a>
+## <img src="docs/images/icons/code.svg" width="28" align="top" alt=""> Building it
+
+On Windows, with Python 3.10 or newer:
 
 ```powershell
+git clone https://github.com/Incoo/bmw-universal-aacp-installer
+cd bmw-universal-aacp-installer
 powershell -ExecutionPolicy Bypass -File build_windows.ps1
 ```
 
-Requires Python 3.10+. To run from source: `pip install -r requirements.txt`, then `python main.py`.
+The EXE is then in `dist`. The script runs the tests first and shows the SHA-256 at the end.
 
-## Credits
+<details>
+<summary><b>Run it from source, and where things are</b></summary>
+<br>
 
-This installer wraps community projects. Full credit belongs to the original authors:
+```
+pip install -r requirements.txt
+python main.py
+```
 
-- **NBT** — [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp), [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto)
-- **NBT Evo ID4** — [cars-done/NBT-EVO-ID4-AACP](https://github.com/cars-done/NBT-EVO-ID4-AACP)
-- **CIC** — [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)
-- **EntryNav2 CarPlay** — [oguzkarcan/EntryNav2-CarPlay](https://github.com/oguzkarcan/EntryNav2-CarPlay)
-- **EntryNav2 Android Auto** — [Jiraiya43/EntryNav2-Android-Auto](https://github.com/Jiraiya43/EntryNav2-Android-Auto)
-- **CIC coding** — EWESB Coder
+| | |
+|---|---|
+| `core/systems.py` | The head units, their projects and the release files to use |
+| `core/version_checker.py` | Releases, downloads and checksums |
+| `core/detector.py` | Detection over SSH, read-only |
+| `core/install_dispatcher.py` | Unpacks and starts the original installers |
+| `core/stick_preparer.py` | CIC sticks |
+| `ui/` | The window |
+| `tests/` | `python -m pytest`, after `pip install -r requirements-dev.txt` |
 
-Installer by **Incoo**.
+Downloads go to `temp/<system>/` next to the program, or below `%LOCALAPPDATA%` if that folder cannot be written.
 
-## Disclaimer
+</details>
 
-Use at your own risk. These are community reverse-engineering projects. Flashing or coding a head unit can brick it or void warranty. Always back up first.
+<a name="credits"></a>
+## <img src="docs/images/icons/heart.svg" width="28" align="top" alt=""> Credits
 
-This project is not affiliated with BMW AG, MINI, or Apple Inc.
+The hard part, CarPlay and Android Auto on these head units, is the work of these people. **Thank you.**
+
+| Project | By |
+|---|---|
+| [nbt-aacp](https://github.com/valinet/nbt-aacp) | valinet and contributors |
+| [nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto) | JayJay3071 |
+| [NBT-EVO-ID4-AACP](https://github.com/cars-done/NBT-EVO-ID4-AACP) | cars-done |
+| [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) | wdijahah |
+| [EntryNav2-CarPlay](https://github.com/oguzkarcan/EntryNav2-CarPlay) | oguzkarcan |
+| [EntryNav2-Android-Auto](https://github.com/Jiraiya43/EntryNav2-Android-Auto) | Jiraiya43 |
+| CIC coding | EWESB Coder |
+
+This installer is by **Incoo**. The look of this page follows [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp).
+
+<a name="disclaimer"></a>
+## <img src="docs/images/icons/scales.svg" width="28" align="top" alt=""> License and disclaimer
+
+This program is under the [MIT License](LICENSE). What it downloads keeps its own license, and several of these projects allow
+**noncommercial use only**. Read theirs before you use them for paid work.
+
+It comes without any warranty. Installing or coding can damage a head unit, affect the camera, parking aids and other functions, and
+void a warranty. You are responsible for what you do to your car.
+
+Not affiliated with or endorsed by BMW AG, MINI, Apple Inc. or Google LLC. Their names are trademarks of their owners and are used here
+only to say what the program works with.

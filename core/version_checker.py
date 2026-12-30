@@ -34,7 +34,7 @@ def _parse_release(data: dict) -> dict:
     }
 
 
-def list_releases(key: str, per_page: int = 20) -> list[dict]:
+def list_releases(key: str, per_page: int = 100) -> list[dict]:
     """Releases that hold a file for this system, newest first."""
     system = SYSTEMS[key]
     url = f"https://api.github.com/repos/{system.owner}/{system.repo}/releases?per_page={per_page}"

@@ -22,6 +22,8 @@ def serve(monkeypatch, content):
 @pytest.mark.parametrize("key, wanted, others", [       # file names of real releases
     ("nbt", "NBT-AndroidAuto-Installer-2026.12.30.210-8335a3a7-windows.zip",
      ["NBT-AndroidAuto-Installer-2026.12.30.210-8335a3a7-python.zip", "SHA256SUMS.txt"]),
+    ("nbt", "NBT-AndroidAuto-Installer-2026.12.13.38-d8b581ad.exe",
+     ["NBT-AndroidAuto-Installer-2026.12.13.38-d8b581ad-python.zip", "SHA256SUMS.txt"]),
     ("nbt_evo", "NBT-Evo-ID4-Installer-1.7.4-beta.exe", ["NBT-Evo-ID4-1.7.4-beta-manual.zip"]),
     ("cic", "cic_install-2026.12.16.zip", ["cic_cpl-recovery.zip", "cic_cpl-fs0.zip", "cic_cpl-2026.12.15.zip"]),
     ("entrynav2_cp", "EntryNav2-CarPlay-Installer-1.0.1-windows-amd64.exe",

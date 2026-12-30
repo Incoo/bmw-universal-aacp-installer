@@ -17,6 +17,7 @@ class System:
     asset: str          # pattern for the release file this program uses
     guide: str          # the project's own instructions, below its url
     needs: tuple        # before installing, from those instructions
+    head_unit: bool = True      # False: an addition to another one, not a choice on the Install page
 
     @property
     def url(self) -> str:
@@ -35,23 +36,28 @@ class System:
 
 
 SYSTEMS = {s.key: s for s in (
-    System("nbt", "NBT", "valinet", "nbt-aacp", LAUNCH,
+    System("nbt", "NBT (iDrive 4)", "valinet", "nbt-aacp", LAUNCH,
            r"NBT-AndroidAuto-Installer-.+(-windows\.zip|\.exe)",        # .exe: up to 2026.12.29.199
            "#install",
            ("The original NBT, not an NBT Evo",
             "REMOTE_HMI active in the coding, or tick \"Install with SRM\" in the installer",
             "ENET cable and root access over SSH, or a FAT32 stick for the installer's USB way")),
-    System("nbt_evo", "NBT Evo ID4", "cars-done", "NBT-EVO-ID4-AACP", LAUNCH,
+    System("nbt_evo", "NBT Evo (iDrive 4)", "cars-done", "NBT-EVO-ID4-AACP", LAUNCH,
            r"NBT-Evo-ID4-Installer-.+\.exe",
            "/blob/main/INSTALL.md",
            ("An NBT Evo with iDrive 4, not 5 or 6",
             "ENET cable and root access over SSH")),
-    System("cic", "CIC_HIGH", "wdijahah", "bmw-cic-mmi", STICK,
+    System("cic", "CIC High (iDrive 3)", "wdijahah", "bmw-cic-mmi", STICK,
            r"cic_install-.+\.zip",
            "#required-cic-coding",
-           ("A CIC HIGH with REMOTE_HMI and SVS coded",
+           ("A CIC High with REMOTE_HMI and SVS coded: the CIC USB Stick page makes a coding stick",
             "A FAT32 USB stick",
             "The identity files for CarPlay (MFI) or Android Auto (AAHU)")),
+    System("cic_coding", "CIC coding (EWESB Coder)", "Wozzify", "EWESB-Coder-Cic", STICK,
+           r"V\d.*\.zip",
+           "#usage",
+           ("A CIC High", "A FAT32 USB stick"),
+           head_unit=False),
     System("entrynav2_cp", "EntryNav2 CarPlay", "oguzkarcan", "EntryNav2-CarPlay", LAUNCH,
            r"EntryNav2-CarPlay-Installer-.+-windows-amd64\.exe",
            "#installation",

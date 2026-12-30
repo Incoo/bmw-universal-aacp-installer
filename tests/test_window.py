@@ -81,3 +81,11 @@ def test_choices_are_remembered(window, monkeypatch, tmp_path):
     window.close()
     again = MainWindow()
     assert again.target().key == "cic" and again.cic_page.widget().side_combo.currentIndex() == 1
+
+
+def test_coding_is_a_stick_and_not_a_head_unit(window):
+    assert window.system_combo.findData("cic_coding") < 0 and "cic_coding" in window.version_rows
+    cic = window.cic_page.widget()
+    assert cic._choice()[0] == "menu" and cic.options.isEnabled()
+    cic.coding_radio.setChecked(True)
+    assert cic._choice()[0] == "coding" and not cic.options.isEnabled() and "WRITE" in cic.steps.text()

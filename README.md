@@ -47,7 +47,7 @@ It gets the right installer from the project that makes it, checks the download 
 <table>
 <tr>
 <td width="50%"><img src="docs/images/app-cic.png" width="100%" alt="The CIC USB Stick page: choice of stick, content and CarPlay options"></td>
-<td width="50%"><img src="docs/images/app-versions.png" width="100%" alt="The Payload Versions page: for each head unit the version on the car, downloaded and online"></td>
+<td width="50%"><img src="docs/images/app-versions.png" width="100%" alt="The Downloads page: for each package the version on the car, on this PC and online"></td>
 </tr>
 <tr>
 <td align="center">A stick for the CIC</td>
@@ -60,9 +60,9 @@ It gets the right installer from the project that makes it, checks the download 
 
 | Head unit | iDrive | How it installs | The project behind it |
 |---|:---:|---|---|
-| **CIC_HIGH** | 3 | ![USB stick](https://img.shields.io/badge/USB%20stick-8e5cf7?style=flat-square) | [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) |
+| **CIC High** | 3 | ![USB stick](https://img.shields.io/badge/USB%20stick-8e5cf7?style=flat-square) | [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) |
 | **NBT** | 4 | ![its own installer](https://img.shields.io/badge/its%20own%20installer-2ea44f?style=flat-square) | [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp) |
-| **NBT Evo ID4** | 4 | ![its own installer](https://img.shields.io/badge/its%20own%20installer-2ea44f?style=flat-square) | [cars-done/NBT-EVO-ID4-AACP](https://github.com/cars-done/NBT-EVO-ID4-AACP) |
+| **NBT Evo** (ID4) | 4 | ![its own installer](https://img.shields.io/badge/its%20own%20installer-2ea44f?style=flat-square) | [cars-done/NBT-EVO-ID4-AACP](https://github.com/cars-done/NBT-EVO-ID4-AACP) |
 | **EntryNav2 CarPlay** | EntryEvo | ![its own installer](https://img.shields.io/badge/its%20own%20installer-2ea44f?style=flat-square) | [oguzkarcan/EntryNav2-CarPlay](https://github.com/oguzkarcan/EntryNav2-CarPlay) |
 | **EntryNav2 Android Auto** | EntryEvo | ![by hand](https://img.shields.io/badge/by%20hand-d29922?style=flat-square) | [Jiraiya43/EntryNav2-Android-Auto](https://github.com/Jiraiya43/EntryNav2-Android-Auto) |
 | NBT Evo with iDrive 5 or 6 | 5, 6 | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | |
@@ -99,7 +99,7 @@ The program has automated tests, and downloading and preparing a stick were trie
 There is no ready-made EXE yet. [Build it yourself](#building): it is one command. Finished versions will be on the
 [Releases](../../releases) page.
 
-### NBT, NBT Evo ID4 and EntryNav2 CarPlay
+### NBT, NBT Evo and EntryNav2 CarPlay
 
 1. **Choose your head unit** on the **Install** page. Not sure? Connect the ENET cable, enter the IP address (usually
    `169.254.199.99`) and the root password, and press **Detect**.
@@ -108,14 +108,23 @@ There is no ready-made EXE yet. [Build it yourself](#building): it is one comman
 
 ### EntryNav2 Android Auto
 
-This project has no Windows installer. **Open instructions** takes you to its guide, and **Payload Versions** downloads the
+This project has no Windows installer. **Open instructions** takes you to its guide, and **Downloads** gets the
 package you need for it.
 
 <a name="cic"></a>
 ### CIC, with a USB stick
 
-1. **Plug in a FAT32 stick** and open **CIC USB Stick**. Only removable drives are listed.
-2. **Set the options:** which side the driver sits on, and whether CarPlay opens by itself.
+CarPlay and Android Auto only show up on a CIC that is coded for them, so there are two steps. One stick is enough for both, one after
+the other.
+
+| | Step 1: coding | Step 2: CarPlay / Android Auto |
+|---|---|---|
+| **Made by** | [EWESB Coder](https://github.com/Wozzify/EWESB-Coder-Cic) | [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) |
+| **On the CIC screen** | **READ**, set `REMOTE_HMI` and `SVS` to *aktiv*, **WRITE** | Choose what to install |
+| **Already coded?** | Skip it | Start here |
+
+1. **Plug in a FAT32 stick** and open **CIC USB Stick**. Choose step 1 or 2. Only removable drives are listed.
+2. **For step 2, set the options:** which side the driver sits on, and whether CarPlay opens by itself.
 3. **Press Prepare stick**, then eject it in Windows.
 4. **In the car,** wait until the CIC has fully started, then plug the stick into the glovebox.
 5. **Follow the menu** on the screen. Leave the stick in until the menu closes or the CIC restarts.
@@ -123,7 +132,7 @@ package you need for it.
 | Also good to know | |
 |---|---|
 | **Identity files** | CarPlay needs `MFI/certificate.p7b` and `MFI/identity.pk8`, Android Auto needs `AAHU.CRT` and `AAHU.KEY`. No release contains them. The program says so if they are missing, and never deletes yours |
-| **Coding stick (EWESB)** | The files are not included. Put `copie_scr.sh` and `CFW` into `payloads/cic/coding` next to the program |
+| **Calls and Siri** | The microphone may need more coding than step 1 offers, see the [CIC coding list](https://github.com/wdijahah/bmw-cic-mmi#required-cic-coding) |
 | **Verify stick** | Compares every file with the package, using the options you have set |
 | **Clear stick** | Removes the installer's files and leaves everything else |
 
@@ -198,7 +207,7 @@ The hard part, CarPlay and Android Auto on these head units, is the work of thes
 | [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) | wdijahah |
 | [EntryNav2-CarPlay](https://github.com/oguzkarcan/EntryNav2-CarPlay) | oguzkarcan |
 | [EntryNav2-Android-Auto](https://github.com/Jiraiya43/EntryNav2-Android-Auto) | Jiraiya43 |
-| CIC coding | EWESB Coder |
+| [EWESB Coder](https://github.com/Wozzify/EWESB-Coder-Cic) (CIC coding) | Wozzify, josemalm32 (JMalm) and scrypt_tokens |
 
 This installer is by **Incoo**. The look of this page follows [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp).
 

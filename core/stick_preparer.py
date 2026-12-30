@@ -1,5 +1,5 @@
 """
-Prepares FAT32 USB sticks for the CIC_HIGH.
+Prepares FAT32 USB sticks for the CIC High.
 
 copie_scr.sh is run by the CIC as root and is encoded: only a real package may ever be written, never a placeholder.
 """
@@ -11,13 +11,14 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from core.install_dispatcher import InstallError, safe_names
-from core.paths import app_dir, bundle_dir
+from core.systems import SYSTEMS
 from core.version_checker import verified_file
 
 SCRIPT = "copie_scr.sh"
 # Everything a package of ours puts in the stick's root. Certificates (AAHU.*, MFI) and reports are the user's.
 OWNED = (SCRIPT, "CFW", "INSTMENU", "CPL", "AAP", "CPLSET", "ICONS")
 MENU, CODING = "menu", "coding"
+PACKAGE = {MENU: "cic", CODING: "cic_coding"}
 
 
 class StickError(Exception):
@@ -74,35 +75,23 @@ def list_drives() -> list[Drive]:
     return _windows_drives() if os.name == "nt" else _linux_drives()
 
 
-def coding_folder() -> Optional[Path]:
-    """The EWESB coding files, which are not distributed with this program."""
-    for base in (app_dir(), bundle_dir()):
-        folder = base / "payloads" / "cic" / "coding"
-        if (folder / SCRIPT).is_file():
-            return folder
-    return None
-
-
 def load_package(stick_type: str) -> dict[str, bytes]:
-    """{path on the stick: content}"""
-    if stick_type == CODING:
-        folder = coding_folder()
-        if folder is None:
-            raise StickError(f"The EWESB coding files are missing. Put {SCRIPT} and CFW into "
-                             f"{app_dir() / 'payloads' / 'cic' / 'coding'}")
-        files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
-    else:
-        try:
-            with zipfile.ZipFile(verified_file("cic")) as archive:
-                files = {name: archive.read(name) for name in safe_names(archive)}
-        except (zipfile.BadZipFile, InstallError) as e:
-            raise StickError(f"The CIC package cannot be read: {e}") from e
-        # some zips hold the stick's content in a folder
-        scripts = [n for n in files if n.split("/")[-1] == SCRIPT]
-        base = min(scripts, key=len)[:-len(SCRIPT)] if scripts else ""
-        files = {n[len(base):]: data for n, data in files.items() if n.startswith(base)}
+    """{path on the stick: content} of the downloaded release"""
+    key = PACKAGE[stick_type]
+    try:
+        with zipfile.ZipFile(verified_file(key)) as archive:
+            files = {name: archive.read(name) for name in safe_names(archive)
+                     if "__MACOSX" not in name and not name.split("/")[-1].startswith("._")}     # left by macOS
+    except (zipfile.BadZipFile, InstallError) as e:
+        raise StickError(f"The {SYSTEMS[key].label} package cannot be read: {e}") from e
+    # some zips hold the stick's content in a folder
+    scripts = [n for n in files if n.split("/")[-1] == SCRIPT]
+    base = min(scripts, key=len)[:-len(SCRIPT)] if scripts else ""
+    files = {n[len(base):]: data for n, data in files.items() if n.startswith(base)}
     if not files.get(SCRIPT):
         raise StickError(f"The package has no {SCRIPT}. Nothing was written.")
+    if files[SCRIPT].startswith(b"#!"):
+        raise StickError(f"{SCRIPT} in the package is not encoded, so the CIC would not run it. Nothing was written.")
     return files
 
 

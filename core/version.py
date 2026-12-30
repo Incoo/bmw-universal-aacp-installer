@@ -26,7 +26,7 @@ CREDITS = [
         "project": "CIC (bmw-cic-mmi)",
         "author": "wdijahah",
         "url": "https://github.com/wdijahah/bmw-cic-mmi",
-        "description": "CarPlay / Android Auto for BMW CIC_HIGH (iDrive 3)",
+        "description": "CarPlay / Android Auto for BMW CIC High (iDrive 3)",
     },
     {
         "project": "EntryNav2 CarPlay",
@@ -48,9 +48,9 @@ CREDITS = [
     },
     {
         "project": "EWESB Coder (CIC coding)",
-        "author": "EWESB",
-        "url": "",
-        "description": "Pre-flash coding tools for CIC (copie_scr.sh + CFW)",
+        "author": "Wozzify, josemalm32 (JMalm) and scrypt_tokens",
+        "url": "https://github.com/Wozzify/EWESB-Coder-Cic",
+        "description": "Codes the CIC from a USB stick, with a menu on its screen",
     },
 ]
 

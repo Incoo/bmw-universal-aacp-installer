@@ -1,4 +1,4 @@
-"""BMW Universal AACP Installer: main window. Install · CIC USB stick · Payload versions · About"""
+"""BMW Universal AACP Installer: main window. Install · CIC USB stick · Downloads · About"""
 from datetime import datetime
 from pathlib import Path
 
@@ -73,7 +73,7 @@ class MainWindow(QMainWindow):
         self.versions_page = self._build_versions_tab()
         self.tabs.addTab(self.install_page, "Install")
         self.tabs.addTab(self.cic_page, "CIC USB Stick")
-        self.tabs.addTab(self.versions_page, "Payload Versions")
+        self.tabs.addTab(self.versions_page, "Downloads")
         self.tabs.addTab(self._build_about_tab(), "About")
         root.addWidget(self.tabs, 1)
 
@@ -219,7 +219,8 @@ class MainWindow(QMainWindow):
         box = QVBoxLayout(group)
         self.system_combo = QComboBox()
         for system in SYSTEMS.values():
-            self.system_combo.addItem(system.label, system.key)
+            if system.head_unit:
+                self.system_combo.addItem(system.label, system.key)
         self.system_combo.setCurrentIndex(max(0, self.system_combo.findData(self.remembered["system"])))
         self.system_combo.currentIndexChanged.connect(self.on_target)
         box.addWidget(self.system_combo)
@@ -276,7 +277,7 @@ class MainWindow(QMainWindow):
             note, button = "Installs from a USB stick that this program prepares.", "Go to CIC USB Stick"
         elif system.method == GUIDE:
             note = ("The project has no Windows installer. It describes the steps over SSH; "
-                    "Payload Versions downloads the package for it.")
+                    "The package for it is under Downloads.")
             button = "Open instructions"
         else:
             note = (f"Downloads the official installer by {system.owner}, checks it and starts it. "
@@ -358,7 +359,7 @@ class MainWindow(QMainWindow):
             f"{system.label} {tag} is on this PC. You need no internet for it at the car."), Cancel())
 
     # ------------------------------------------------------------------
-    # Payload versions
+    # Downloads
     # ------------------------------------------------------------------
     def _build_versions_tab(self) -> QWidget:
         page = QWidget()
@@ -368,7 +369,7 @@ class MainWindow(QMainWindow):
 
         row = QHBoxLayout()
         row.addWidget(muted("Downloads come from the projects' GitHub releases and are compared with GitHub's SHA-256."), 1)
-        check = QPushButton("Check online versions")
+        check = QPushButton("Check for new versions")
         check.clicked.connect(self.on_check_versions)
         row.addWidget(check)
         layout.addLayout(row)
@@ -379,7 +380,7 @@ class MainWindow(QMainWindow):
         grid.setContentsMargins(16, 14, 16, 14)
         grid.setHorizontalSpacing(18)
         grid.setVerticalSpacing(14)
-        for column, title in enumerate(("Head unit", "On the car", "Downloaded", "Available online", "")):
+        for column, title in enumerate(("Package", "On the car", "On this PC", "Version to download", "")):
             grid.addWidget(muted(title), 0, column)
         self.version_rows = {}
         for line, system in enumerate(SYSTEMS.values(), 1):
@@ -399,7 +400,7 @@ class MainWindow(QMainWindow):
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(2, 1)
         layout.addWidget(card)
-        layout.addWidget(muted("\"On the car\" is filled in by Detect, for NBT and NBT Evo ID4."))
+        layout.addWidget(muted("\"On the car\" is filled in by Detect, for the NBT and the NBT Evo."))
         row = QHBoxLayout()
         self.old_label = muted("")
         row.addWidget(self.old_label, 1)
@@ -407,7 +408,7 @@ class MainWindow(QMainWindow):
         self.clean_btn.clicked.connect(self.on_clean)
         row.addWidget(self.clean_btn)
         everything = QPushButton("Download everything")
-        everything.setToolTip("The recommended version for every head unit, to have them without internet")
+        everything.setToolTip("The recommended version of every package, to have them without internet")
         everything.clicked.connect(self.on_download_all)
         row.addWidget(everything)
         layout.addLayout(row)
@@ -440,7 +441,7 @@ class MainWindow(QMainWindow):
             self.say("Not everything could be downloaded." if problems else
                      "Everything is on this PC. You need no internet at the car.")
 
-        self.start("Getting the recommended version for every head unit…",
+        self.start("Getting the recommended version of every package…",
                    lambda log, progress: versions.download_all(progress, log), done, Cancel())
 
     def on_check_versions(self):

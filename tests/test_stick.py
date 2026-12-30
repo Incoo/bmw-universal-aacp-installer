@@ -1,3 +1,4 @@
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -45,12 +46,29 @@ def test_options(right, auto, drive, off):
     assert "maxfps.txt" in files["CPLSET/switches.list"].decode().split()
 
 
-def test_no_placeholder_without_coding_files(monkeypatch, tmp_path):
-    monkeypatch.setattr(s, "app_dir", lambda: tmp_path)
-    monkeypatch.setattr(s, "bundle_dir", lambda: tmp_path)
-    with pytest.raises(s.StickError, match="missing"):
+def package(monkeypatch, tmp_path, files):
+    path = tmp_path / "package.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    monkeypatch.setattr(s, "verified_file", lambda key: path)
+
+
+@pytest.mark.parametrize("folder", ["", "stick/usb/"])
+def test_coding_package(monkeypatch, tmp_path, folder):
+    package(monkeypatch, tmp_path, {folder + "copie_scr.sh": b"\xc0^fh", folder + "CFW/codingmenu": b"elf",
+                                    folder + "CFW/coding_menu": b"", "__MACOSX/._CFW": b"x", folder + "CFW/._a": b"x"})
+    files = s.load_package(s.CODING)
+    assert sorted(files) == ["CFW/coding_menu", "CFW/codingmenu", "copie_scr.sh"]
+    assert s.notes(tmp_path, files) == []
+
+
+@pytest.mark.parametrize("files, why", [({"CFW/a": b"x"}, "has no"), ({"copie_scr.sh": b""}, "has no"),
+                                        ({"copie_scr.sh": b"#!/bin/ksh"}, "not encoded")])
+def test_a_script_the_cic_cannot_run_is_refused(monkeypatch, tmp_path, files, why):
+    package(monkeypatch, tmp_path, files)
+    with pytest.raises(s.StickError, match=why):
         s.load_package(s.CODING)
-    assert list(tmp_path.iterdir()) == []
 
 
 def test_drive_is_checked_again(monkeypatch):

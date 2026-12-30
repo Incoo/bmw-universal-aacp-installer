@@ -27,6 +27,7 @@ def serve(monkeypatch, content):
      ["NBT-AndroidAuto-Installer-2026.12.13.38-d8b581ad-python.zip", "SHA256SUMS.txt"]),
     ("nbt_evo", "NBT-Evo-ID4-Installer-1.7.4-beta.exe", ["NBT-Evo-ID4-1.7.4-beta-manual.zip"]),
     ("cic", "cic_install-2026.12.16.zip", ["cic_cpl-recovery.zip", "cic_cpl-fs0.zip", "cic_cpl-2026.12.15.zip"]),
+    ("cic_coding", "V2.0.2.zip", ["Source code.zip"]),
     ("entrynav2_cp", "EntryNav2-CarPlay-Installer-1.0.1-windows-amd64.exe",
      ["EntryNav2-CarPlay-Installer-1.0.1-linux-amd64.AppImage", "entrynav2-carplay-0.4.5-beta.3.tar"]),
     ("entrynav2_aa", "entrynav2-android-auto-1.2.0-rc.12-armhf.tar",

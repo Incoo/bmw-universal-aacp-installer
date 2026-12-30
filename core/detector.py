@@ -21,8 +21,8 @@ NBT_RT = "/var/opt/hmi/data/rw/NbtAndroidAutoRT"
 
 
 class HeadUnit(Enum):
-    NBT = "NBT"
-    NBT_EVO_ID4 = "NBT Evo ID4"
+    NBT = "NBT (iDrive 4)"
+    NBT_EVO_ID4 = "NBT Evo (iDrive 4)"
     NBT_EVO_OTHER = "NBT Evo without iDrive 4"
     ENTRYNAV2 = "EntryNav2"
     UNKNOWN = "Unknown"

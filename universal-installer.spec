@@ -8,7 +8,6 @@ a = Analysis(
     ['main.py'],
     pathex=[str(root)],
     datas=[
-        (str(root / 'payloads'), 'payloads'),
         (str(root / 'ui' / 'assets'), 'ui/assets'),
     ],
     excludes=['tkinter'],

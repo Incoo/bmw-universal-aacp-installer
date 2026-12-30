@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Universal installer for BMW CIC_HIGH, NBT, NBT Evo ID4 and EntryNav2
+Universal installer for BMW CIC High, NBT, NBT Evo (iDrive 4) and EntryNav2
 CarPlay / Android Auto
 """
 import sys

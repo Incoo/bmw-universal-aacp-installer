@@ -29,7 +29,7 @@ It gets the right installer from the project that makes it, checks the download 
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/icons/layers.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Five systems, one window</b><br>Pick your head unit. The program knows which project it needs and which file to download.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/layers.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Installs NBT itself</b><br>For the NBT, the app installs over the ENET cable in-app, with a dry run that changes nothing. The others open their own installer.</td>
 <td width="50%" valign="top"><img src="docs/images/icons/search.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Finds out what you have</b><br>Detect recognises an NBT or NBT Evo over the ENET cable, and the version installed on it.</td>
 </tr>
 <tr>
@@ -103,10 +103,18 @@ There is no ready-made EXE yet. [Build it yourself](#building): it is one comman
 
 ### NBT, NBT Evo and EntryNav2 CarPlay
 
-1. **Choose your head unit** on the **Install** page. Not sure? Connect the ENET cable, enter the IP address (usually
-   `169.254.199.99`) and the root password, and press **Detect**.
-2. **Press Install / Update.** The original installer is downloaded, checked and opened.
-3. **Go on in its window.** Enter the IP address and password there and follow its steps.
+**NBT (installs in-app):**
+
+1. Enter the IP address (usually `169.254.199.99`) and root password, and press **Test SSH** to confirm you are ready.
+2. Press **Dry run (check only)** first. It walks the whole install over SSH and **changes nothing** — a safe test.
+3. If the dry run is clean, press **Install / Update (in-app)**. It installs into the slot not in use, so a bad update
+   falls back to the old version, then offers to restart the head unit.
+
+**NBT Evo and EntryNav2 CarPlay (open their own installer):**
+
+1. **Choose your head unit** on the **Install** page. Not sure? Connect the ENET cable, enter the IP address and the
+   root password, and press **Detect**.
+2. **Press Install / Update.** The original installer is downloaded, checked and opened. Enter the IP and password there.
 
 ### EntryNav2 Android Auto
 
@@ -217,8 +225,13 @@ This installer is by **Incoo**. The look of this page follows [valinet/nbt-aacp]
 <a name="disclaimer"></a>
 ## <img src="docs/images/icons/scales.svg" width="28" align="top" alt=""> License and disclaimer
 
-This program is under the [MIT License](LICENSE). What it downloads keeps its own license, and several of these projects allow
-**noncommercial use only**. Read theirs before you use them for paid work.
+This program's own source is under the [MIT License](LICENSE).
+
+**The released build is for noncommercial use.** It bundles valinet's NBT installer (in [`vendor/nbt-aacp`](vendor/nbt-aacp))
+so it can install the NBT in-app. That code is under the **PolyForm Noncommercial License 1.0.0** and, in part, **GPL-3.0**
+(see [`vendor/nbt-aacp/NOTICE.md`](vendor/nbt-aacp/NOTICE.md) and its `LICENSE` files). Bundling it makes the whole build
+noncommercial, and the GPL-3.0 parts' source is the [vendored release](vendor/nbt-aacp/VENDORED.md). Everything else the app
+downloads keeps its own license; several of these projects also allow noncommercial use only.
 
 It comes without any warranty. Installing or coding can damage a head unit, affect the camera, parking aids and other functions, and
 void a warranty. You are responsible for what you do to your car.

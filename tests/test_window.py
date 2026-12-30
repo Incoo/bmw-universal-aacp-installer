@@ -103,3 +103,50 @@ def test_ssh_test_button_reports_result(window, monkeypatch):
     assert "SSH is open" in window.log_view.toPlainText()
     assert window.facts == ["Host: x"]
     assert "secret" not in "".join(window.lines)
+
+
+def test_nbt_shows_dry_run_and_in_app_install(window):
+    window.system_combo.setCurrentIndex(window.system_combo.findData("nbt"))
+    assert not window.dry_btn.isHidden() and window.later_btn.isHidden()
+    assert "in-app" in window.install_btn.text().lower()
+    window.system_combo.setCurrentIndex(window.system_combo.findData("nbt_evo"))
+    assert window.dry_btn.isHidden() and not window.later_btn.isHidden()
+
+
+def test_dry_run_calls_the_installer(window, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    seen = {}
+    monkeypatch.setattr(main_window.nbt_install, "run_nbt",
+                        lambda host, password, log, dry_run=False, **k: seen.update(dry=dry_run, pw=password))
+    window.system_combo.setCurrentIndex(window.system_combo.findData("nbt"))
+    window.ip_edit.setText("169.254.199.99")
+    window.pass_edit.setText("secret")
+    window.dry_btn.click()
+    window.wait()
+    assert seen["dry"] is True and seen["pw"] == "secret"
+    assert "secret" not in "".join(window.lines)
+
+
+def test_install_needs_a_password(window, monkeypatch):
+    warned = {}
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: warned.setdefault("w", a))
+    monkeypatch.setattr(main_window.nbt_install, "run_nbt", lambda *a, **k: pytest.fail("ran without a password"))
+    window.system_combo.setCurrentIndex(window.system_combo.findData("nbt"))
+    window.pass_edit.setText("")
+    window.on_install()
+    assert "w" in warned
+
+
+def test_real_install_confirms_then_offers_reboot(window, monkeypatch):
+    answers = iter([QMessageBox.Yes, QMessageBox.No])     # confirm install, decline reboot
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: next(answers))
+    ran = {}
+    monkeypatch.setattr(main_window.nbt_install, "run_nbt",
+                        lambda host, password, log, dry_run=False, **k: ran.update(dry=dry_run))
+    monkeypatch.setattr(main_window.nbt_install, "reboot_nbt", lambda *a, **k: pytest.fail("rebooted after No"))
+    window.system_combo.setCurrentIndex(window.system_combo.findData("nbt"))
+    window.ip_edit.setText("169.254.199.99")
+    window.pass_edit.setText("secret")
+    window.on_install()
+    window.wait()
+    assert ran["dry"] is False

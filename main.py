@@ -22,6 +22,9 @@ def self_test() -> int:
         app.processEvents()
         assets = bundle_dir() / "ui" / "assets"
         missing = [n for n in ("arrow.png", "icon.png", "icon.ico") if QPixmap(str(assets / n)).isNull() and not (assets / n).exists()]
+        from core import nbt_install
+        if not nbt_install.available():        # the bundled NBT installer must be inside the build
+            missing.append("vendor/nbt-aacp")
         return 1 if missing else 0
     except Exception:
         return 1

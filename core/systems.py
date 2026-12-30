@@ -18,6 +18,7 @@ class System:
     guide: str          # the project's own instructions, below its url
     needs: tuple        # before installing, from those instructions
     head_unit: bool = True      # False: an addition to another one, not a choice on the Install page
+    native: bool = False        # True: this app can install it itself (bundled installer)
 
     @property
     def url(self) -> str:
@@ -41,7 +42,8 @@ SYSTEMS = {s.key: s for s in (
            "#install",
            ("The original NBT, not an NBT Evo",
             "REMOTE_HMI active in the coding, or tick \"Install with SRM\" in the installer",
-            "ENET cable and root access over SSH, or a FAT32 stick for the installer's USB way")),
+            "ENET cable and root access over SSH (press Test SSH first)"),
+           native=True),
     System("nbt_evo", "NBT Evo (iDrive 4)", "cars-done", "NBT-EVO-ID4-AACP", LAUNCH,
            r"NBT-Evo-ID4-Installer-.+\.exe",
            "/blob/main/INSTALL.md",

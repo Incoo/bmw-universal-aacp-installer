@@ -9,6 +9,7 @@ a = Analysis(
     pathex=[str(root)],
     datas=[
         (str(root / 'ui' / 'assets'), 'ui/assets'),
+        (str(root / 'vendor'), 'vendor'),
     ],
     excludes=['tkinter'],
 )

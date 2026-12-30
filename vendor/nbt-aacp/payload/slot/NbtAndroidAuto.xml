@@ -1,0 +1,611 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- "CarPlay / Android Auto": applicationType "CarSharing" (user 2026-12-06: no menu entry anywhere, and ConnectedDrive
+     left alone; the page is opened by a long BACK and "Bring session to front"). Application 16 in HmiMain3D's
+     hmigen_generationrules.pbg, whose main-menu row only exists with car sharing coded, so no row of iDrive's leads to
+     our page. Every id in this file is unique across actions, models, components, states and events (car 2026-11-12: a
+     model with an action's id broke that action). Checkboxes are raActions with an raBoolModel; the plugin handles the
+     action and sets the model. The main page: hold state 13 (iDrive's TerminalUI page type, nothing selectable), opened
+     by the entry and by the plugin's actionEvent 785. OPTION there: Settings, page 40.
+     The menu (owner 2026-12-21): Settings opens Connections (65), Display (66), Sound (67), Interaction (68),
+     Navigation (58) and System (42). What each control writes: settings.hpp, devices.hpp. A row that shows its value
+     ("Layout [Full screen]") is a list of one row whose model has modelType "Language": no rule has that, so iDrive
+     draws it with its plain list, the name and the value as two columns; its push (the
+     list's raAction, 4000 + 20 k + 2) has the plugin open the selection page by the action event 4000 + 20 k + 3.
+     The selection page's list (4000 + 20 k + 7, its model + 8, its raAction + 9; modelType "Choice", the plugin's
+     third rule): per option a row of two lines as Time/date > Time zone's, column 1 the check mark, 2 its name, 3
+     what it does; where the options need no words, modelType "Tick" and one line.
+     The device lists (modelType "Tick", the plugin's second rule): column 1 the picture of iDrive's own checkbox,
+     column 2 the device; any number of rows.
+     Ids: a choice k has 4000 + 20 k .. + 19, other new ones 4400 .., labels 5000 .., text models 6000 .. -->
+<pluginApps>
+  <pluginApp applicationType="CarSharing" applicationWeight="200" text="CarPlay / Android Auto">
+    <entryButton id="1" action="2" model="3"/>
+    <actions>
+      <hmiAction id="2" target="13"/>
+      <hmiAction id="704" target="40"/>
+      <!-- the TerminalUI hold state's action (controller events it takes) -->
+      <raAction id="726"/>
+      <!-- every show request (start at boot, long BACK, NAV, calls, the parking return): opens the main page 13 as if
+           the driver had chosen the entry, through actionEvent 785. HmiMain3D's CActionEvent::perform refuses a plain
+           hmiAction ("dynamic HmiActions are no longer allowed") but performs a combinedAction, and unlike a focus event
+           it has no use counter (CFocusEvent::perform refuses each focus event from its 11th use on). The raAction only
+           tells the plugin that it ran. -->
+      <combinedAction id="727">
+        <actions>
+          <raAction id="728"/>
+          <hmiAction id="729" target="13"/>
+        </actions>
+      </combinedAction>
+      <!-- Reset (page 44): Yes / No -->
+      <raAction id="731"/>
+      <raAction id="732"/>
+      <!-- "Reboot": page 33 asks, Yes leads to the inert page 34, whose focus runs nbt_reset; No: the plugin has nbt_knob
+           press BACK -->
+      <hmiAction id="81" target="34"/>
+      <raAction id="734"/>
+      <!-- About (page 52): "Reboot and use slot B" (or A: the slot not in use) asks on page 53, Yes leads to page 34
+           as Reboot's does, No: BACK -->
+      <hmiAction id="1045" target="53"/>
+      <hmiAction id="1053" target="34"/>
+      <raAction id="1055"/>
+      <!-- Logging (page 56): its checkbox writes session-logs (persistent logging, read by boot.sh at the next start) -->
+      <raAction id="1092"/>
+      <!-- Dead reckoning (page 61): "Reset dead reckoning learning" asks on page 62 -->
+      <hmiAction id="3131" target="62"/>
+      <raAction id="3136"/>
+      <raAction id="3138"/>
+      <!-- the menu's rows, in the pages' order -->
+      <hmiAction id="4451" target="65"/>
+      <hmiAction id="4453" target="66"/>
+      <hmiAction id="4455" target="67"/>
+      <hmiAction id="4457" target="68"/>
+      <hmiAction id="4459" target="58"/>
+      <hmiAction id="715" target="42"/>
+      <hmiAction id="4463" target="70"/>
+      <hmiAction id="4465" target="71"/>
+      <raAction id="4002"/>
+      <raAction id="4009"/>
+      <combinedAction id="4004"><actions><raAction id="4005"/><hmiAction id="4006" target="46"/></actions></combinedAction>
+      <raAction id="4122"/>
+      <raAction id="4129"/>
+      <combinedAction id="4124"><actions><raAction id="4125"/><hmiAction id="4126" target="72"/></actions></combinedAction>
+      <raAction id="4422"/>
+      <raAction id="2601"/>
+      <hmiAction id="4424" target="73"/>
+      <raAction id="4427"/>
+      <raAction id="4429"/>
+      <raAction id="4432"/>
+      <raAction id="4434"/>
+      <raAction id="4102"/>
+      <raAction id="4109"/>
+      <combinedAction id="4104"><actions><raAction id="4105"/><hmiAction id="4106" target="69"/></actions></combinedAction>
+      <raAction id="4022"/>
+      <raAction id="4029"/>
+      <combinedAction id="4024"><actions><raAction id="4025"/><hmiAction id="4026" target="48"/></actions></combinedAction>
+      <raAction id="4042"/>
+      <raAction id="4049"/>
+      <combinedAction id="4044"><actions><raAction id="4045"/><hmiAction id="4046" target="49"/></actions></combinedAction>
+      <raAction id="4142"/>
+      <raAction id="4149"/>
+      <combinedAction id="4144"><actions><raAction id="4145"/><hmiAction id="4146" target="74"/></actions></combinedAction>
+      <raAction id="4152"/>
+      <combinedAction id="4154"><actions><raAction id="4155"/><hmiAction id="4156" target="78"/></actions></combinedAction>
+      <raAction id="4407"/>
+      <raAction id="723"/>
+      <raAction id="703"/>
+      <raAction id="931"/>
+      <raAction id="1111"/>
+      <raAction id="4062"/>
+      <raAction id="4069"/>
+      <combinedAction id="4064"><actions><raAction id="4065"/><hmiAction id="4066" target="57"/></actions></combinedAction>
+      <raAction id="903"/>
+      <raAction id="1108"/>
+      <raAction id="733"/>
+      <raAction id="1115"/>
+      <raAction id="712"/>
+      <raAction id="906"/>
+      <raAction id="909"/>
+      <hmiAction id="992" target="50"/>
+      <raAction id="4162"/>
+      <raAction id="4169"/>
+      <combinedAction id="4164"><actions><raAction id="4165"/><hmiAction id="4166" target="76"/></actions></combinedAction>
+      <raAction id="4172"/>
+      <raAction id="1131"/>
+      <raAction id="4404"/>
+      <raAction id="3001"/>
+      <hmiAction id="3101" target="61"/>
+      <hmiAction id="4461" target="77"/>
+      <hmiAction id="716" target="44"/>
+      <hmiAction id="80" target="33"/>
+      <hmiAction id="1026" target="52"/>
+      <!-- Uninstall (System): page 45 asks, Yes leads to page 34 as Reboot's does; the plugin queues the boot-service
+           uninstall request when page 34 gets the focus, No: BACK -->
+      <hmiAction id="4471" target="45"/>
+      <hmiAction id="4473" target="34"/>
+      <raAction id="4474"/>
+      <hmiAction id="1089" target="56"/>
+      <raAction id="3301"/>
+      <raAction id="3304"/>
+      <raAction id="725"/>
+      <raAction id="721"/>
+      <raAction id="722"/>
+      <raAction id="1105"/>
+      <raAction id="736"/>
+      <raAction id="739"/>
+    </actions>
+    <models>
+      <textIdModel id="3" textId="1" preinst="false"/>
+      <textIdModel id="751" textId="50" preinst="false"/>
+      <textIdModel id="753" textId="52" preinst="false"/>
+      <textIdModel id="754" textId="53" preinst="false"/>
+      <textIdModel id="755" textId="54" preinst="false"/>
+      <textIdModel id="756" textId="55" preinst="false"/>
+      <!-- "Listen to audio" / "Listen to CarPlay" / "Listen to Android Auto": by the phone's kind (plugin) -->
+      <textIdModel id="757" textId="59" preinst="false"/>
+      <!-- the main page: its status line (plugin), and what OPTION and a long BACK do -->
+      <textIdModel id="761" textId="2" preinst="false"/>
+      <textIdModel id="762" textId="67" preinst="false"/>
+      <textIdModel id="988" textId="109" preinst="false"/>
+      <!-- the page titles: "CarPlay / Android Auto" / "Apple CarPlay" / "Android Auto" by the phone (plugin). Not the entry
+           button's model 3, which stays as it is: start at boot broke with model 3 changed at run time (car 2026-11-28) -->
+      <textIdModel id="759" textId="1" preinst="false"/>
+      <!-- OPTION panel: "Settings" (text 50) -->
+      <textIdModel id="758" textId="50" preinst="false"/>
+      <textIdModel id="82" textId="56" preinst="false"/>
+      <textIdModel id="83" textId="22" preinst="false"/>
+      <textIdModel id="85" textId="24" preinst="false"/>
+      <!-- Developer Options' note on the * -->
+      <textIdModel id="901" textId="80" preinst="false"/>
+      <!-- "Audio gain": the gauge's text ("Audio gain: +3 dB", texts 175 .. 191, plugin) and its value in dB -->
+      <textIdModel id="932" textId="183" preinst="false"/>
+      <raGaugeModel id="933" increment="3" max="24" min="-24" value="0"/>
+      <!-- "Android Auto DPI": the gauge's text ("Android Auto DPI: 150", texts 164 .. 174, plugin) and its value -->
+      <textIdModel id="1106" textId="169" preinst="false"/>
+      <raGaugeModel id="1107" increment="10" max="200" min="100" value="150"/>
+      <!-- About (2026-12-06): title, the grey header, the slot lines (raDataModel: free text from the plugin, as BMW's own
+           pages fill "BT Name:"), the button and page 53's question (the plugin sets slot A's or B's text, 150 / 151
+           and 152 / 153) -->
+      <textIdModel id="1027" textId="144" preinst="false"/>
+      <textIdModel id="1029" textId="145" preinst="false"/>
+      <textIdModel id="1031" textId="146" preinst="false"/>
+      <textIdModel id="1033" textId="147" preinst="false"/>
+      <textIdModel id="1035" textId="148" preinst="false"/>
+      <raDataModel id="1041"/>
+      <raDataModel id="1043"/>
+      <textIdModel id="1046" textId="151" preinst="false"/>
+      <textIdModel id="1051" textId="153" preinst="false"/>
+      <!-- page 13's session stage, two lines (plugin) -->
+      <raDataModel id="1086"/>
+      <raDataModel id="1087"/>
+      <!-- Logging (page 56): the row and the title, the checkbox, four grey lines (free text, English only; plugin) and
+           the note on the * -->
+      <textIdModel id="1090" textId="162" preinst="false"/>
+      <raBoolModel id="1093"/>
+      <raDataModel id="1098"/>
+      <raDataModel id="1099"/>
+      <raDataModel id="1100"/>
+      <raDataModel id="1101"/>
+      <textIdModel id="1103" textId="163" preinst="false"/>
+      <!-- Dead reckoning (pages 61, 62): the row and the titles, six grey lines (free text, English only; plugin), the
+           button and the question -->
+      <textIdModel id="3102" textId="204" preinst="false"/>
+      <raDataModel id="3120"/>
+      <raDataModel id="3121"/>
+      <raDataModel id="3122"/>
+      <raDataModel id="3123"/>
+      <raDataModel id="3124"/>
+      <raDataModel id="3125"/>
+      <textIdModel id="3132" textId="205" preinst="false"/>
+      <textIdModel id="3134" textId="206" preinst="false"/>
+      <!-- "Manage Bluetooth devices": iDrive's own page Settings > Connections > Bluetooth is native state 3274 in this
+           HmiMain3D (CSettingsActivity_CID_STL6_CT_Bluetooth); a focus event whose target model has modelType
+           NativeStateID opens it (emulator 2026-12-21) -->
+      <raIntModel id="4435" modelType="NativeStateID" value="3274"/>
+      <textIdModel id="6000" textId="230" preinst="false"/>
+      <textIdModel id="6001" textId="231" preinst="false"/>
+      <textIdModel id="6002" textId="232" preinst="false"/>
+      <textIdModel id="6003" textId="233" preinst="false"/>
+      <textIdModel id="6004" textId="234" preinst="false"/>
+      <textIdModel id="6005" textId="235" preinst="false"/>
+      <textIdModel id="6006" textId="236" preinst="false"/>
+      <textIdModel id="6007" textId="237" preinst="false"/>
+      <raListModel id="4001" modelType="Language"/>
+      <raListModel id="4008" modelType="Choice"/>
+      <raListModel id="4121" modelType="Language"/>
+      <raListModel id="4128" modelType="Choice"/>
+      <textIdModel id="6008" textId="238" preinst="false"/>
+      <raListModel id="4421" modelType="Tick"/>
+      <raBoolModel id="2602"/>
+      <textIdModel id="6010" textId="240" preinst="false"/>
+      <textIdModel id="6011" textId="241" preinst="false"/>
+      <raListModel id="4426" modelType="Tick"/>
+      <textIdModel id="6012" textId="242" preinst="false"/>
+      <textIdModel id="6013" textId="243" preinst="false"/>
+      <raListModel id="4431" modelType="Tick"/>
+      <textIdModel id="6015" textId="245" preinst="false"/>
+      <textIdModel id="6021" textId="251" preinst="false"/>
+      <textIdModel id="6022" textId="252" preinst="false"/>
+      <textIdModel id="6027" textId="257" preinst="false"/>
+      <raListModel id="4101" modelType="Language"/>
+      <raListModel id="4108" modelType="Choice"/>
+      <raListModel id="4021" modelType="Language"/>
+      <raListModel id="4028" modelType="Choice"/>
+      <raListModel id="4041" modelType="Language"/>
+      <raListModel id="4048" modelType="Choice"/>
+      <raListModel id="4141" modelType="Language"/>
+      <raListModel id="4151" modelType="Language"/>
+      <raListModel id="4148" modelType="Choice"/>
+      <textIdModel id="6033" textId="263" preinst="false"/>
+      <textIdModel id="6038" textId="268" preinst="false"/>
+      <textIdModel id="6039" textId="269" preinst="false"/>
+      <raBoolModel id="4408"/>
+      <raBoolModel id="798"/>
+      <textIdModel id="6047" textId="277" preinst="false"/>
+      <raBoolModel id="791"/>
+      <raListModel id="4061" modelType="Language"/>
+      <raListModel id="4068" modelType="Choice"/>
+      <raBoolModel id="904"/>
+      <raBoolModel id="1109"/>
+      <raBoolModel id="786"/>
+      <raBoolModel id="1116"/>
+      <textIdModel id="6053" textId="252" preinst="false"/>
+      <textIdModel id="6054" textId="284" preinst="false"/>
+      <raBoolModel id="793"/>
+      <raBoolModel id="907"/>
+      <raBoolModel id="910"/>
+      <textIdModel id="6055" textId="285" preinst="false"/>
+      <raListModel id="4161" modelType="Language"/>
+      <raListModel id="4168" modelType="Choice"/>
+      <raListModel id="4171" modelType="Choice"/>
+      <textIdModel id="6060" textId="290" preinst="false"/>
+      <textIdModel id="6068" textId="298" preinst="false"/>
+      <raBoolModel id="1132"/>
+      <raBoolModel id="4405"/>
+      <raBoolModel id="3002"/>
+      <textIdModel id="6069" textId="299" preinst="false"/>
+      <textIdModel id="6070" textId="300" preinst="false"/>
+      <textIdModel id="6071" textId="301" preinst="false"/>
+      <textIdModel id="6072" textId="303" preinst="false"/>
+      <textIdModel id="6073" textId="303" preinst="false"/>
+      <textIdModel id="6074" textId="303" preinst="false"/>
+      <raBoolModel id="3302"/>
+      <raBoolModel id="3305"/>
+      <raBoolModel id="789"/>
+      <raBoolModel id="796"/>
+      <raBoolModel id="797"/>
+      <raBoolModel id="788"/>
+      <raBoolModel id="782"/>
+    </models>
+    <events>
+      <actionEvent id="785" action="727"/>
+      <!-- a row with a value: opens its selection page -->
+      <actionEvent id="4003" action="4004"/>
+      <actionEvent id="4123" action="4124"/>
+      <actionEvent id="4103" action="4104"/>
+      <actionEvent id="4023" action="4024"/>
+      <actionEvent id="4043" action="4044"/>
+      <actionEvent id="4143" action="4144"/>
+      <actionEvent id="4153" action="4154"/>
+      <actionEvent id="4063" action="4064"/>
+      <actionEvent id="4163" action="4164"/>
+      <!-- "Manage Bluetooth devices": ten of them, used in turn (a focus event is refused from its 11th use on) -->
+      <focusEvent id="4440" targetModel="4435"/>
+      <focusEvent id="4441" targetModel="4435"/>
+      <focusEvent id="4442" targetModel="4435"/>
+      <focusEvent id="4443" targetModel="4435"/>
+      <focusEvent id="4444" targetModel="4435"/>
+      <focusEvent id="4445" targetModel="4435"/>
+      <focusEvent id="4446" targetModel="4435"/>
+      <focusEvent id="4447" targetModel="4435"/>
+      <focusEvent id="4448" targetModel="4435"/>
+      <focusEvent id="4449" targetModel="4435"/>
+    </events>
+    <hmiStates>
+      <!-- the main page, first (the entry's and start at boot's page; iDrive's return after the parking screen opened the
+           entry's page). Hold state 13: iDrive's TerminalUI page type (the plugin sets its TERMINALUI_FULLSCREEN
+           property 13 while the phone's picture is up): nothing selectable, so controller turns / pushes / tilts do nothing in
+           iDrive. Only the attributes the stock state has (an unknown one might make iDrive reject the file);
+           textModel 759: the title. Our rule for this page: rules_patch.hpp. -->
+      <terminalUI action="726" id="13" textModel="759">
+        <components>
+          <label id="41" model="761" text="Connect phone via USB"/>
+          <!-- the session's stage (user 2026-12-07, English only, free text): in place of label 41 on two lines while a
+               session is being set up (native_service, nbt_carplay, oneplus_native write /fs/ram3/nbt-aa-step); the
+               second line stays empty otherwise (plugin) -->
+          <label id="1084" model="1086" text=""><properties><property id="3" value="false"/></properties></label>
+          <label id="1085" model="1087" text=""/>
+          <label id="848" model="762" text="Press OPTION for settings"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="987" model="988" text="Hold BACK for iDrive"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+        </components>
+        <!-- OPTION in Android Auto / CarPlay (user 2026-11-28): iDrive's option panel of this state (as hmiStates'
+             optionComponents in BMW's RHMI layouts), only Settings: page 40, BACK there goes back to this page -->
+        <optionComponents>
+          <button id="829" action="704" model="758" text="Settings"/>
+        </optionComponents>
+      </terminalUI>
+      <!-- Settings (OPTION on the main page): one page per topic (owner 2026-12-21) -->
+      <hmiState id="40" parentId="13" textModel="751" text="Settings">
+        <components>
+          <button id="4450" action="4451" model="6000" text="Connections"/>
+          <button id="4452" action="4453" model="6001" text="Display"/>
+          <button id="4454" action="4455" model="6002" text="Sound"/>
+          <button id="4456" action="4457" model="6003" text="Interaction"/>
+          <button id="4458" action="4459" model="6004" text="Navigation"/>
+          <button id="825" action="715" model="6005" text="System"/>
+        </components>
+      </hmiState>
+      <!-- Connections: which devices are used, per USB device and per Bluetooth phone (src/idrive/devices.hpp) -->
+      <hmiState id="65" parentId="40" textModel="6000" text="Connections">
+        <components>
+          <button id="4462" action="4463" model="6006" text="Wired (uses USB)"/>
+          <button id="4464" action="4465" model="6007" text="Wireless (uses Bluetooth and Wi-Fi)"/>
+          <!-- open-on-connect: never / (none) / always, nbt_knob -->
+          <list id="4000" model="4001" action="4002"/>
+          <!-- maintain-bt-on present: Always; absent: the CarPlay-only call mode; boot.sh, from the next boot -->
+          <list id="4120" model="4121" action="4122"/>
+        </components>
+      </hmiState>
+      <!-- USB: the list is filled by the plugin (one row per learned device: a tick and its name; a row's push switches usb/<id>.on) -->
+      <hmiState id="70" parentId="65" textModel="6006" text="Wired (uses USB)">
+        <components>
+          <label id="5000" model="6008" text="Use CarPlay / Android Auto over USB with:"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <list id="4420" model="4421" action="4422"><properties><property id="6" value="41,*"/></properties></list>
+          <!-- an empty list: this line instead, grey and selectable as iDrive's own "(empty)" rows; shown by the plugin (property 3) -->
+          <label id="5010" model="6072" text="(no entries)"><properties><property id="1" value="false"/><property id="3" value="false"/></properties></label>
+          <!-- carplay.500ma: the iPhone is offered 500 mA instead of 1000 (cp_iap2.c), from the next connection -->
+          <checkbox id="2600" action="2601" model="2602" text="Limit supplied power for connected device"/>
+          <button id="4423" action="4424" model="6010" text="Manage USB devices"/>
+        </components>
+      </hmiState>
+      <!-- Manage USB devices: a row's push marks it, OK forgets the marked ones and goes back -->
+      <hmiState id="73" parentId="70" textModel="6010" text="Manage USB devices">
+        <components>
+          <label id="5002" model="6011" text="Forget the following USB devices:"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <list id="4425" model="4426" action="4427"><properties><property id="6" value="41,*"/></properties></list>
+          <label id="5011" model="6073" text="(no entries)"><properties><property id="1" value="false"/><property id="3" value="false"/></properties></label>
+          <button id="4428" action="4429" model="6012" text="OK"/>
+        </components>
+      </hmiState>
+      <!-- Wireless: the car's paired phones (nbt_knob's list), a row's push switches bt/<address>.on; the last row opens iDrive's own Bluetooth page (the focus events below) -->
+      <hmiState id="71" parentId="65" textModel="6007" text="Wireless (uses Bluetooth and Wi-Fi)">
+        <components>
+          <label id="5003" model="6013" text="Use CarPlay / Android Auto wirelessly with:"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <list id="4430" model="4431" action="4432"><properties><property id="6" value="41,*"/></properties></list>
+          <label id="5012" model="6074" text="(no entries)"><properties><property id="1" value="false"/><property id="3" value="false"/></properties></label>
+          <button id="4433" action="4434" model="6015" text="Manage Bluetooth devices"/>
+        </components>
+      </hmiState>
+      <!-- the selection pages: a list of the options (settings.hpp kChoices), a check mark at the chosen one -->
+      <hmiState id="46" parentId="65" textModel="6021" text="Bring session to front">
+        <components>
+          <list id="4007" model="4008" action="4009"/>
+        </components>
+      </hmiState>
+      <hmiState id="72" parentId="65" textModel="6027" text="Keep telephone connected">
+        <components>
+          <list id="4127" model="4128" action="4129"/>
+          <label id="5013" model="6022" text="Reboot head unit for changes to take effect."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+        </components>
+      </hmiState>
+      <!-- Display -->
+      <hmiState id="66" parentId="40" textModel="6001" text="Display">
+        <components>
+          <!-- split800 / mini-screen (none: full screen), from the next connection -->
+          <list id="4100" model="4101" action="4102"/>
+          <!-- drive-side: left / right (none: by the car), native_service -->
+          <list id="4020" model="4021" action="4022"/>
+          <!-- color-scheme: day / night (none: by the car's lights) -->
+          <list id="4040" model="4041" action="4042"/>
+          <!-- nbt_decoder's trip / vehicle box: panel-at-start, decoder.panelsize, decoder.panelpage2 (as nbt_knob's overlaySet) -->
+          <list id="4140" model="4141" action="4142"/>
+        </components>
+      </hmiState>
+      <hmiState id="69" parentId="66" textModel="6033" text="Layout">
+        <components>
+          <list id="4107" model="4108" action="4109"/>
+        </components>
+      </hmiState>
+      <hmiState id="48" parentId="66" textModel="6038" text="Driver side">
+        <components>
+          <list id="4027" model="4028" action="4029"/>
+        </components>
+      </hmiState>
+      <hmiState id="49" parentId="66" textModel="6039" text="Suggested Appearance">
+        <components>
+          <list id="4047" model="4048" action="4049"/>
+        </components>
+      </hmiState>
+      <!-- Overlay: the box's content (a row with its value, opens page 78), its side and the frame rate -->
+      <hmiState id="74" parentId="66" textModel="6047" text="Overlay">
+        <components>
+          <list id="4150" model="4151" action="4152"/>
+          <!-- decoder.altoverlay: the box on the left, clear of the phone's navigation bar -->
+          <checkbox id="4406" action="4407" model="4408" text="Show overlay on the left side"/>
+          <checkbox id="833" action="723" model="798" text="Show frame rate"/>
+        </components>
+      </hmiState>
+      <hmiState id="78" parentId="74" textModel="6047" text="Overlay">
+        <components>
+          <list id="4147" model="4148" action="4149"/>
+        </components>
+      </hmiState>
+      <!-- Sound -->
+      <hmiState id="67" parentId="40" textModel="6002" text="Sound">
+        <components>
+          <!-- its text by the phone (model 757); ticked while the main source is ours, a push asks nbt_knob for it -->
+          <checkbox id="828" action="703" model="791" textModel="757" text="Listen to CarPlay / Android Auto"/>
+          <!-- -24 .. +24 dB in 3 dB steps, heard while it is turned (changeAction 1111), text by the value -->
+          <gauge action="931" changeAction="1111" id="930" model="933" textModel="932"/>
+          <!-- audio-source f6 (Legacy), none: F3; native_service at its start -->
+          <list id="4060" model="4061" action="4062"/>
+          <checkbox id="902" action="903" model="904" text="Resume playback when session starts"/>
+          <checkbox id="1110" action="1108" model="1109" text="Always resume playback when displaying the image"/>
+          <checkbox id="836" action="733" model="786" text="Restore audio source when session ends"/>
+          <!-- prompts-mute; the same row is on Navigation -->
+          <checkbox id="1117" action="1115" model="1116" text="Mute audio when announcing navigation"/>
+        </components>
+      </hmiState>
+      <hmiState id="57" parentId="67" textModel="6054" text="Playback method">
+        <components>
+          <list id="4067" model="4068" action="4069"/>
+          <label id="5057" model="6053" text="Reboot head unit for changes to take effect."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+        </components>
+      </hmiState>
+      <!-- Interaction -->
+      <hmiState id="68" parentId="40" textModel="6003" text="Interaction">
+        <components>
+          <checkbox id="822" action="712" model="793" text="Hold BACK button to open CarPlay / Android Auto"/>
+          <checkbox id="905" action="906" model="907" text="Hold steering wheel voice button for Siri / Gemini"/>
+          <!-- touchpad: nbt_knob, looked at each time the picture is shown -->
+          <checkbox id="908" action="909" model="910" text="Use controller touchpad in CarPlay / Android Auto"/>
+          <button id="991" action="992" model="6055" text="Forward controller buttons when a session is running"/>
+          <!-- bmw-app: menu / fav8 / none (none: BACK), nbt_knob at each push of the car's icon -->
+          <list id="4160" model="4161" action="4162"/>
+        </components>
+      </hmiState>
+      <!-- the forwarded buttons: a list, each row its own tick (settings.hpp kForwards: media-to-phone, tel-to-carplay, nav-to-phone, push-long-home; nbt_knob) -->
+      <hmiState id="50" parentId="68" textModel="6060" text="Forward buttons">
+        <components>
+          <list id="4170" model="4171" action="4172"/>
+        </components>
+      </hmiState>
+      <hmiState id="76" parentId="68" textModel="6068" text="BMW app">
+        <components>
+          <list id="4167" model="4168" action="4169"/>
+        </components>
+      </hmiState>
+      <!-- Navigation -->
+      <hmiState id="58" parentId="40" textModel="6004" text="Navigation">
+        <components>
+          <!-- no cluster-nav-off: nbt_cluster draws, live -->
+          <checkbox id="1130" action="1131" model="1132" text="Show directions in cluster / HUD"/>
+          <!-- decoder.speedlimit "both": the phone map's speed limit sign; greyed out while the directions are off -->
+          <checkbox id="4403" action="4404" model="4405" text="Show speed limit"/>
+          <checkbox id="4409" action="1115" model="1116" text="Mute audio when announcing navigation"/>
+          <!-- car-gps-on, after a reboot -->
+          <checkbox id="3000" action="3001" model="3002" text="Offer CarPlay / Android Auto data from vehicle's GPS"/>
+          <!-- page 61; greyed out while the car's GPS is not offered -->
+          <button id="3100" action="3101" model="3102" text="Dead reckoning"/>
+        </components>
+      </hmiState>
+      <!-- System -->
+      <hmiState id="42" parentId="40" textModel="6005" text="System">
+        <components>
+          <button id="4460" action="4461" model="6069" text="Developer Options"/>
+          <button id="826" action="716" model="753" text="Reset"/>
+          <button id="86" action="80" model="82" text="Reboot"/>
+          <button id="1025" action="1026" model="1027" text="About"/>
+          <button id="4470" action="4471" model="6070" text="Uninstall"/>
+        </components>
+      </hmiState>
+      <!-- Developer Options: what is rarely needed (owner 2026-12-21) -->
+      <hmiState id="77" parentId="42" textModel="6069" text="Developer Options">
+        <components>
+          <label id="900" model="901" text="Options marked * apply after System &gt; Reboot"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="1088" action="1089" model="1090" text="Logging"/>
+          <!-- web-server: iDrive in the browser (nbt_remote), at once and at every boot -->
+          <checkbox id="3300" action="3301" model="3302" text="Enable web interface on port 8000"/>
+          <!-- ssh-server: Dropbear and its sftp-server on the same port, through nbt_remote (docs/REMOTE.md) -->
+          <checkbox id="3303" action="3304" model="3305" text="Enable SSH and SFTP on port 8000"/>
+          <!-- decoder.debuginteraction: the picture stays hidden, to watch what iDrive does on our pages -->
+          <checkbox id="835" action="725" model="789" text="Hide image"/>
+          <checkbox id="831" action="721" model="796" text="Decode picture in software *"/>
+          <checkbox id="832" action="722" model="797" text="Limit display rate to 30 FPS *"/>
+          <!-- carplay.rounded, from the next connection -->
+          <checkbox id="838" action="736" model="788" text="Rounded corners in CarPlay"/>
+          <!-- favourites-first: the CarPlay-only call mode's PHONE key; greyed out while the telephone is always kept -->
+          <checkbox id="845" action="739" model="782" text="Phone button shows Favourites first"/>
+          <!-- Android Auto's DPI, 100 .. 200 in steps of 10, text by the value; a change connects the phone again -->
+          <gauge action="1105" id="1104" model="1107" textModel="1106"/>
+        </components>
+      </hmiState>
+      <!-- Logging (user 2026-12-07): the checkbox, then in grey whether logging runs this start, the sessions logged,
+           the space they take of the 20 MB kept and the storage's size (plugin, at each focus and each tick; hidden
+           while logging is off and was off at this start), then the note on the * -->
+      <hmiState id="56" parentId="77" textModel="1090" text="Logging">
+        <components>
+          <checkbox id="1091" action="1092" model="1093" text="Enable persistent logging *"/>
+          <label id="1094" model="1098" text="Logging since the last start"><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="1095" model="1099" text="Sessions logged: 0"><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="1096" model="1100" text="Space used: 0.0 MB of 20 MB"><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="1097" model="1101" text="Storage: 0 MB free of 0 MB"><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="1102" model="1103" text="* Applies after a reboot"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="44" parentId="42" textModel="753" text="Reset">
+        <components>
+          <!-- grey, as iDrive's own question texts: the label disabled (RHMI property 1 = enabled) and not selectable (2) -->
+          <label id="841" model="754" text="Reset all values?"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="842" action="731" model="755" text="Yes"/>
+          <button id="843" action="732" model="756" text="No"/>
+        </components>
+      </hmiState>
+      <!-- About (user 2026-12-07): the header in grey; each slot's version, the one in use marked (the plugin, at the
+           page's focus); one button for the slot not in use, greyed out while that slot is empty -->
+      <hmiState id="52" parentId="42" textModel="1027" text="About">
+        <components>
+          <label id="1028" model="1029" text="NBT AACP, CarPlay and Android Auto for BMW NBT"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1030" model="1031" text="&#169; 2026 Valentin Radu. All rights reserved."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1032" model="1033" text="https://github.com/valinet/nbt-android-auto"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1034" model="1035" text="This is free software, non-commercial use only."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1040" model="1041" text="Slot A (in use):"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="1042" model="1043" text="Slot B:"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="1044" action="1045" model="1046" text="Reboot and use slot B"/>
+        </components>
+      </hmiState>
+      <!-- "Reboot head unit and use slot B?" (or A): as page 33 (Yes: page 34 starts the reboot; the plugin writes the
+           slot file then), No back to About -->
+      <hmiState id="53" parentId="52" textModel="82" text="Reboot">
+        <components>
+          <label id="1050" model="1051" text="Reboot head unit and use slot B?"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="1052" action="1053" model="755" text="Yes"/>
+          <button id="1054" action="1055" model="756" text="No"/>
+        </components>
+      </hmiState>
+      <!-- Dead reckoning (user 2026-12-15): six grey lines (plugin, at the focus and while it changes; the empty ones
+           hidden), then the reset, greyed out while there is nothing learned -->
+      <hmiState id="61" parentId="58" textModel="3102" text="Dead reckoning">
+        <components>
+          <label id="3110" model="3120" text=""><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="3111" model="3121" text=""><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="3112" model="3122" text=""><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="3113" model="3123" text=""><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="3114" model="3124" text=""><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <label id="3115" model="3125" text=""><properties><property id="1" value="false"/><property id="2" value="false"/><property id="3" value="false"/></properties></label>
+          <button id="3130" action="3131" model="3132" text="Reset dead reckoning learning"/>
+        </components>
+      </hmiState>
+      <hmiState id="62" parentId="61" textModel="3102" text="Dead reckoning">
+        <components>
+          <label id="3133" model="3134" text="Reset dead reckoning learning?"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="3135" action="3136" model="755" text="Yes"/>
+          <button id="3137" action="3138" model="756" text="No"/>
+        </components>
+      </hmiState>
+      <!-- Uninstall (System > Uninstall): yes leads to page 34 as Reboot's does; the plugin queues the uninstall
+           request for the boot service before nbt_reset; No back to page 42 -->
+      <hmiState id="45" parentId="42" textModel="6070" text="Uninstall">
+        <components>
+          <label id="4472" model="6071" text="Uninstall CarPlay / Android Auto support?"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="4475" action="4473" model="755" text="Yes"/>
+          <button id="4476" action="4474" model="756" text="No"/>
+        </components>
+      </hmiState>
+      <hmiState id="33" parentId="42" textModel="82" text="Reboot">
+        <components>
+          <!-- grey, as page 44's question -->
+          <label id="87" model="83" text="Reboot head unit now?"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="88" action="81" model="755" text="Yes"/>
+          <button id="844" action="734" model="756" text="No"/>
+        </components>
+      </hmiState>
+      <!-- nothing selectable: reaching it starts the restart; model 85 shows the result, grey and not a selectable row
+           (user 2026-12-07) -->
+      <hmiState id="34" parentId="33" textModel="82" text="Reboot">
+        <components>
+          <label id="89" model="85" text="Rebooting ..."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+        </components>
+      </hmiState>
+    </hmiStates>
+  </pluginApp>
+</pluginApps>

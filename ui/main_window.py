@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QPushButton, QScrollArea, QTabWidget, QTextEdit, QVBoxLayout, QWidget
 )
 
-from core import report, settings
+from core import nbt_install, report, settings
 from core import version_checker as versions
 from core.cancel import Cancel
 from core.detector import HeadUnit, detect_head_unit, ssh_test
@@ -346,6 +346,12 @@ class MainWindow(QMainWindow):
         self.later_btn.setToolTip("Gets the package now, so that you need no internet at the car")
         self.later_btn.clicked.connect(self.on_download_for_later)
         row.addWidget(self.later_btn)
+        self.dry_btn = QPushButton("Dry run (check only)")
+        self.dry_btn.setMinimumHeight(38)
+        self.dry_btn.setToolTip("Walks the whole install over SSH but writes nothing to the head unit")
+        self.dry_btn.clicked.connect(lambda: self.on_install_native(dry_run=True))
+        self.dry_btn.hide()
+        row.addWidget(self.dry_btn)
         self.install_btn = QPushButton()
         self.install_btn.setProperty("primary", True)
         self.install_btn.setMinimumSize(200, 38)
@@ -358,20 +364,30 @@ class MainWindow(QMainWindow):
     def target(self):
         return SYSTEMS[self.system_combo.currentData()]
 
+    def native_ready(self) -> bool:
+        return self.target().native and nbt_install.available()
+
     def on_target(self):
         system = self.target()
+        native = self.native_ready()
         if system.method == STICK:
             note, button = "Installs from a USB stick that this program prepares.", "Go to CIC USB Stick"
         elif system.method == GUIDE:
             note = ("The project has no Windows installer. It describes the steps over SSH; "
-                    "The package for it is under Downloads.")
+                    "the package for it is under Downloads.")
             button = "Open instructions"
+        elif native:
+            note = (f"Installs {system.label} over the ENET cable, using {system.owner}'s bundled installer "
+                    f"(version {nbt_install.vendored_version()}). Try Dry run first.")
+            button = "Install / Update (in-app)"
         else:
             note = (f"Downloads the official installer by {system.owner}, checks it and starts it. "
                     "Enter the IP address and root password there.")
             button = "Install / Update"
         self.target_note.setText(note)
         self.install_btn.setText(button)
+        self.dry_btn.setVisible(native)
+        self.later_btn.setVisible(not native)
         self.needs.setText("<b>Check first</b><br>" + "<br>".join("•&nbsp; " + need for need in system.needs)
                            + f"<br><a href='{system.guide_url}' style='color:#8db8ff;'>The project's instructions</a>")
 
@@ -425,6 +441,9 @@ class MainWindow(QMainWindow):
         if system.method == GUIDE:
             QDesktopServices.openUrl(QUrl(system.guide_url))
             return
+        if self.native_ready():
+            self.on_install_native(dry_run=False)
+            return
 
         def job(log, progress):
             versions.ensure_downloaded(system.key, progress, log)
@@ -447,6 +466,58 @@ class MainWindow(QMainWindow):
                 self._on_failed(str(e))
 
         self.start(f"Getting the installer for {system.label}…", job, done, Cancel())
+
+    def on_install_native(self, dry_run: bool):
+        system = self.target()
+        host, password = self.ip_edit.text().strip(), self.pass_edit.text()
+        if not password:
+            QMessageBox.warning(self, "Root password needed",
+                                "Enter the head unit's root password. Press Test SSH first to check it.")
+            return
+
+        def go():
+            def job(log, progress):
+                nbt_install.run_nbt(host, password, log, dry_run=dry_run)
+                return dry_run
+
+            def done(was_dry):
+                if was_dry:
+                    self.say("Dry run finished. Nothing on the head unit was changed.")
+                    QMessageBox.information(self, "Dry run finished",
+                                            "The whole install was walked over SSH and nothing was changed.\n\n"
+                                            "If there were no errors above, a real install should work.")
+                else:
+                    self.say("Install staged on the head unit.")
+                    self.offer_reboot(host, password)
+
+            self.start(("Dry run for " if dry_run else "Installing ") + system.label + "…", job, done)
+
+        if dry_run:
+            go()
+            return
+        if QMessageBox.question(
+                self, "Install on the head unit",
+                f"Install {system.label} {nbt_install.vendored_version()} on the head unit at {host}?\n\n"
+                "This writes to the head unit. It goes into the slot not in use, so if the new version does not "
+                "start, the head unit falls back to the old one.\n\n"
+                "Park the car, keep the ignition on, and do not switch it off until this finishes. It cannot be "
+                "cancelled once started.") == QMessageBox.Yes:
+            go()
+
+    def offer_reboot(self, host: str, password: str):
+        if QMessageBox.question(
+                self, "Restart the head unit",
+                "The install is staged. Restart the head unit now to apply it?\n\n"
+                "The screen goes dark for about a minute. Afterwards, leave the ignition on for 2 minutes so the new "
+                "version can prove itself.") != QMessageBox.Yes:
+            self.say("Not restarted. Restart the head unit yourself to apply the install.")
+            return
+
+        def job(log, progress):
+            nbt_install.reboot_nbt(host, password, log)
+            return None
+
+        self.start("Restarting the head unit…", job, lambda _: self.say("Restart sent."))
 
     def on_download_for_later(self):
         system = self.target()
@@ -596,11 +667,17 @@ class MainWindow(QMainWindow):
         def link(url: str) -> str:
             return f"<a href='{url}' style='color:#4c8dff;'>{url}</a>"
 
-        lines = [f"<p style='font-size:16px;'><b>BMW Universal AACP Installer {VERSION}</b></p>"
+        bundle = ""
+        if nbt_install.available():
+            bundle = (f"<p>This build bundles valinet's NBT installer (version {nbt_install.vendored_version()}) to "
+                      "install NBT in-app. That code is under the PolyForm Noncommercial License and GPLv3, so "
+                      "<b>this build is for noncommercial use</b>. See vendor/nbt-aacp for its licences.</p>")
+        lines = [f"<p style='font-size:16px;'><b>CarPlay &amp; Android Auto Installer for BMW {VERSION}</b></p>"
                  f"<p>by {INSTALLER_AUTHOR}<br>{link(INSTALLER_URL)}</p>"
                  "<p>Use at your own risk. These are community projects; a failed installation can leave the head unit "
                  "unusable. Not affiliated with BMW AG, MINI, Apple or Google.</p>"
-                 "<p><b>The work is theirs</b></p>"]
+                 + bundle
+                 + "<p><b>The work is theirs</b></p>"]
         for c in CREDITS:
             lines.append(f"<p><b>{c['project']}</b> by {c['author']}<br>{c['description']}"
                          + (f"<br>{link(c['url'])}" if c["url"] else "") + "</p>")

@@ -13,6 +13,11 @@ Run python -m pytest -q
 Run python -m PyInstaller --noconfirm --clean universal-installer.spec
 
 $exe = "dist\BMW-Universal-AACP-Installer.exe"
+$test = Start-Process $exe -ArgumentList "--self-test" -PassThru
+$null = $test.Handle        # keeps the exit code readable
+if (-not $test.WaitForExit(120000)) { $test.Kill(); throw "The EXE did not finish its self-test" }
+if ($test.ExitCode -ne 0) { throw "The EXE failed its self-test" }
+
 Write-Host ""
 Write-Host "Done: $exe"
 Write-Host "SHA-256: $((Get-FileHash $exe).Hash)"

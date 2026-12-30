@@ -1,40 +1,40 @@
 """
 Main window of the Universal Installer.
+Tabs: Installing · Preparing CIC USB Stick · Payload Versions · About
 """
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QComboBox, QGroupBox, QTextEdit, QLineEdit,
-    QMessageBox, QStackedWidget, QFileDialog
+    QMessageBox, QTabWidget, QFormLayout
 )
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QFont
 
 from ui.cic_usb_window import CicUsbWindow
-from ui.about_dialog import AboutDialog
 from core.detector import detect_head_unit, HeadUnit
 from core.install_dispatcher import (
     check_nbt_evo, install_nbt_evo, check_nbt, install_nbt, InstallError
 )
-from core.version_checker import check_all, BUNDLED, download_asset
-from core.version import VERSION
+from core.version_checker import (
+    check_all, BUNDLED, download_asset,
+    load_stored_versions, save_stored_version, payload_download_dir,
+)
+from core.version import VERSION, CREDITS, INSTALLER_AUTHOR, INSTALLER_URL
 from pathlib import Path
 
 
 class VersionCheckWorker(QThread):
-    """Runs GitHub version checks off the UI thread."""
     finished = Signal(dict)
     error = Signal(str)
 
     def run(self):
         try:
-            status = check_all()
-            self.finished.emit(status)
+            self.finished.emit(check_all())
         except Exception as e:
             self.error.emit(str(e))
 
 
 class DownloadWorker(QThread):
-    """Downloads a selected release asset."""
     finished = Signal(bool, str)
     progress = Signal(int, int)
 
@@ -52,33 +52,37 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"BMW Universal AACP Installer  {VERSION}")
-        self.setMinimumSize(720, 520)
-        self.cic_window = None
+        self.setMinimumSize(820, 560)
+        self.version_worker = None
+        self.download_worker = None
+        self._release_data = {}
+        self.stored = load_stored_versions()
 
-        central = QWidget()
-        self.setCentralWidget(central)
-        layout = QVBoxLayout(central)
+        tabs = QTabWidget()
+        self.setCentralWidget(tabs)
+
+        tabs.addTab(self._build_install_tab(), "Installing")
+        tabs.addTab(self._build_cic_tab(), "Preparing CIC USB Stick")
+        tabs.addTab(self._build_versions_tab(), "Payload Versions")
+        tabs.addTab(self._build_about_tab(), "About")
+
+    def _build_install_tab(self) -> QWidget:
+        w = QWidget()
+        layout = QVBoxLayout(w)
         layout.setSpacing(12)
-        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setContentsMargins(16, 12, 16, 12)
 
-        # Header
-        header = QLabel("Universal Installer")
-        header.setFont(QFont("Segoe UI", 18, QFont.Bold))
+        header = QLabel("Install / Update")
+        header.setFont(QFont("Segoe UI", 16, QFont.Bold))
         layout.addWidget(header)
         sub = QLabel("CIC_HIGH  ·  NBT  ·  NBT Evo ID4")
         sub.setStyleSheet("color: #666;")
         layout.addWidget(sub)
 
-        # System selection
         sys_group = QGroupBox("Head Unit")
         sys_layout = QHBoxLayout(sys_group)
         self.system_combo = QComboBox()
-        self.system_combo.addItems([
-            "Auto-detect",
-            "CIC_HIGH",
-            "NBT",
-            "NBT Evo ID4",
-        ])
+        self.system_combo.addItems(["Auto-detect", "CIC_HIGH", "NBT", "NBT Evo ID4"])
         sys_layout.addWidget(QLabel("Select:"))
         sys_layout.addWidget(self.system_combo, 1)
         detect_btn = QPushButton("Detect")
@@ -86,7 +90,6 @@ class MainWindow(QMainWindow):
         sys_layout.addWidget(detect_btn)
         layout.addWidget(sys_group)
 
-        # Connection (ENET)
         conn_group = QGroupBox("ENET Connection (NBT / NBT Evo)")
         conn_layout = QHBoxLayout(conn_group)
         conn_layout.addWidget(QLabel("IP:"))
@@ -98,72 +101,142 @@ class MainWindow(QMainWindow):
         conn_layout.addWidget(self.pass_edit)
         layout.addWidget(conn_group)
 
-        # Versions
-        ver_group = QGroupBox("Payload Versions")
-        ver_layout = QVBoxLayout(ver_group)
-        self.ver_labels = {}
-        self.ver_combos = {}
-        self.ver_download_btns = {}
-        self._release_data = {}  # key -> list of release dicts
-
-        for key, label in [("nbt", "NBT"), ("nbt_evo", "NBT Evo ID4"), ("cic", "CIC")]:
-            row = QHBoxLayout()
-            row.addWidget(QLabel(f"{label}:"))
-            combo = QComboBox()
-            combo.setMinimumWidth(180)
-            combo.addItem(f"bundled {BUNDLED.get(key, '?')}")
-            combo.setEnabled(False)
-            self.ver_combos[key] = combo
-            row.addWidget(combo, 1)
-            lbl = QLabel("—")
-            lbl.setStyleSheet("color: #444;")
-            lbl.setMinimumWidth(140)
-            self.ver_labels[key] = lbl
-            row.addWidget(lbl)
-            dl_btn = QPushButton("Download")
-            dl_btn.setEnabled(False)
-            dl_btn.clicked.connect(lambda checked=False, k=key: self.on_download(k))
-            self.ver_download_btns[key] = dl_btn
-            row.addWidget(dl_btn)
-            ver_layout.addLayout(row)
-
-        check_ver_btn = QPushButton("Check for updates")
-        check_ver_btn.clicked.connect(self.on_check_versions)
-        self.check_ver_btn = check_ver_btn
-        ver_layout.addWidget(check_ver_btn)
-        layout.addWidget(ver_group)
-
-        # Actions
         actions = QHBoxLayout()
         self.install_btn = QPushButton("Install / Update")
         self.install_btn.setMinimumHeight(36)
         self.install_btn.clicked.connect(self.on_install)
         actions.addWidget(self.install_btn)
-
-        self.usb_btn = QPushButton("Prepare CIC USB Stick…")
-        self.usb_btn.setMinimumHeight(36)
-        self.usb_btn.clicked.connect(self.open_cic_usb)
-        actions.addWidget(self.usb_btn)
-
-        about_btn = QPushButton("About")
-        about_btn.setMinimumHeight(36)
-        about_btn.clicked.connect(self.open_about)
-        actions.addWidget(about_btn)
         layout.addLayout(actions)
 
-        # Log
-        self.log = QTextEdit()
-        self.log.setReadOnly(True)
-        self.log.setFont(QFont("Consolas", 9))
-        self.log.setMinimumHeight(160)
-        layout.addWidget(self.log)
-
+        self.install_log = QTextEdit()
+        self.install_log.setReadOnly(True)
+        self.install_log.setFont(QFont("Consolas", 9))
+        self.install_log.setMinimumHeight(160)
+        layout.addWidget(self.install_log)
         self.log_message("Ready. Select a head unit or press Detect.")
-        self.version_worker = None
-        self.download_worker = None
+        return w
+
+    def _build_cic_tab(self) -> QWidget:
+        cic = CicUsbWindow()
+        cic.setWindowFlags(Qt.Widget)
+        cic.setWindowModality(Qt.NonModal)
+        return cic
+
+    def _build_versions_tab(self) -> QWidget:
+        w = QWidget()
+        layout = QVBoxLayout(w)
+        layout.setSpacing(10)
+        layout.setContentsMargins(16, 12, 16, 12)
+
+        header = QLabel("Payload Versions")
+        header.setFont(QFont("Segoe UI", 16, QFont.Bold))
+        layout.addWidget(header)
+        note = QLabel(
+            "Shows the version on the head unit (when connected), "
+            "the version stored in this installer, and the latest online. "
+            "Download replaces the payload inside the installer."
+        )
+        note.setWordWrap(True)
+        note.setStyleSheet("color: #555;")
+        layout.addWidget(note)
+
+        self.ver_labels = {}
+        self.ver_combos = {}
+        self.ver_download_btns = {}
+
+        for key, label in [("nbt", "NBT"), ("nbt_evo", "NBT Evo ID4"), ("cic", "CIC")]:
+            group = QGroupBox(label)
+            form = QFormLayout(group)
+
+            installed_lbl = QLabel("— (connect to check)")
+            installed_lbl.setStyleSheet("color: #666;")
+            in_installer_lbl = QLabel(self.stored.get(key, BUNDLED.get(key, "?")))
+            online_lbl = QLabel("—")
+            online_lbl.setStyleSheet("color: #444;")
+
+            form.addRow("Installed on head unit:", installed_lbl)
+            form.addRow("In this installer:", in_installer_lbl)
+            form.addRow("Latest online:", online_lbl)
+
+            row = QHBoxLayout()
+            combo = QComboBox()
+            combo.setMinimumWidth(200)
+            combo.addItem("check first")
+            combo.setEnabled(False)
+            self.ver_combos[key] = combo
+            row.addWidget(combo, 1)
+            dl_btn = QPushButton("Download into installer")
+            dl_btn.setEnabled(False)
+            dl_btn.clicked.connect(lambda checked=False, k=key: self.on_download(k))
+            self.ver_download_btns[key] = dl_btn
+            row.addWidget(dl_btn)
+            form.addRow("Select version:", row)
+
+            self.ver_labels[key] = {
+                "installed": installed_lbl,
+                "in_installer": in_installer_lbl,
+                "online": online_lbl,
+            }
+            layout.addWidget(group)
+
+        check_btn = QPushButton("Check versions")
+        check_btn.clicked.connect(self.on_check_versions)
+        self.check_ver_btn = check_btn
+        layout.addWidget(check_btn)
+
+        self.ver_log = QTextEdit()
+        self.ver_log.setReadOnly(True)
+        self.ver_log.setFont(QFont("Consolas", 9))
+        self.ver_log.setMinimumHeight(100)
+        layout.addWidget(self.ver_log)
+        return w
+
+    def _build_about_tab(self) -> QWidget:
+        w = QWidget()
+        layout = QVBoxLayout(w)
+        layout.setSpacing(10)
+        layout.setContentsMargins(20, 16, 20, 16)
+
+        title = QLabel("BMW Universal AACP Installer")
+        title.setFont(QFont("Segoe UI", 18, QFont.Bold))
+        layout.addWidget(title)
+
+        version = QLabel(f"Version {VERSION}")
+        version.setStyleSheet("color: #555;")
+        layout.addWidget(version)
+
+        author = QLabel(f"By {INSTALLER_AUTHOR}")
+        layout.addWidget(author)
+
+        browser = QTextEdit()
+        browser.setReadOnly(True)
+        browser.setHtml(self._about_html())
+        layout.addWidget(browser, 1)
+        return w
+
+    def _about_html(self) -> str:
+        lines = [
+            "<h3>Credits</h3>",
+            "<p>This installer unifies community projects for adding Apple CarPlay and Android Auto "
+            "to BMW head units. Full credit belongs to the original authors:</p>",
+            "<ul>",
+        ]
+        for c in CREDITS:
+            link = f'<a href="{c["url"]}">{c["project"]}</a>' if c["url"] else c["project"]
+            lines.append(f"<li><b>{link}</b> by {c['author']}<br/><i>{c['description']}</i></li>")
+        lines.append("</ul>")
+        lines.append("<hr/>")
+        lines.append(f'<p>Installer source: <a href="{INSTALLER_URL}">{INSTALLER_URL}</a></p>')
+        lines.append("<p style='color:#666; font-size:small;'>"
+                     "Use at your own risk. These are community reverse-engineering projects. "
+                     "Always back up your head unit before flashing.</p>")
+        return "\n".join(lines)
 
     def log_message(self, text: str):
-        self.log.append(text)
+        self.install_log.append(text)
+
+    def ver_log_message(self, text: str):
+        self.ver_log.append(text)
 
     def current_system(self) -> str:
         return self.system_combo.currentText()
@@ -188,8 +261,7 @@ class MainWindow(QMainWindow):
 
         self.log_message(f"Install / Update requested for {system}")
         if system == "CIC_HIGH":
-            self.log_message("CIC_HIGH uses USB stick. Use 'Prepare CIC USB Stick…'")
-            self.open_cic_usb()
+            self.log_message("CIC_HIGH uses USB stick. Switch to the 'Preparing CIC USB Stick' tab.")
             return
 
         try:
@@ -225,10 +297,9 @@ class MainWindow(QMainWindow):
     def on_check_versions(self):
         if self.version_worker and self.version_worker.isRunning():
             return
-        self.log_message("Checking GitHub releases…")
+        self.ver_log_message("Checking GitHub releases and installer payloads…")
         self.check_ver_btn.setEnabled(False)
         self.check_ver_btn.setText("Checking…")
-
         self.version_worker = VersionCheckWorker()
         self.version_worker.finished.connect(self.on_versions_ready)
         self.version_worker.error.connect(self.on_versions_error)
@@ -236,16 +307,34 @@ class MainWindow(QMainWindow):
 
     def on_versions_ready(self, status: dict):
         self.check_ver_btn.setEnabled(True)
-        self.check_ver_btn.setText("Check for updates")
+        self.check_ver_btn.setText("Check versions")
+        self.stored = load_stored_versions()
+
         for key, info in status.items():
-            lbl = self.ver_labels.get(key)
+            labels = self.ver_labels.get(key)
             combo = self.ver_combos.get(key)
             dl_btn = self.ver_download_btns.get(key)
-            if not lbl or not combo:
+            if not labels or not combo:
                 continue
 
             releases = info.get("releases") or []
             self._release_data[key] = releases
+
+            in_inst = self.stored.get(key, info.get("bundled", "?"))
+            labels["in_installer"].setText(in_inst)
+
+            latest = info.get("latest", "unavailable")
+            if latest == "unavailable":
+                labels["online"].setText("unavailable")
+                labels["online"].setStyleSheet("color: #888;")
+            else:
+                labels["online"].setText(latest)
+                if latest == in_inst or in_inst in latest or latest in in_inst:
+                    labels["online"].setStyleSheet("color: #2a7;")
+                else:
+                    labels["online"].setStyleSheet("color: #c60;")
+
+            labels["installed"].setText("— (connect on Installing tab to check)")
 
             combo.blockSignals(True)
             combo.clear()
@@ -263,17 +352,10 @@ class MainWindow(QMainWindow):
                     dl_btn.setEnabled(False)
             combo.blockSignals(False)
 
-            if info["latest"] == "unavailable":
-                lbl.setText("unavailable")
-                lbl.setStyleSheet("color: #888;")
-            elif info["up_to_date"]:
-                lbl.setText("up to date")
-                lbl.setStyleSheet("color: #2a7;")
-            else:
-                lbl.setText(f"newer: {info['latest']}")
-                lbl.setStyleSheet("color: #c60;")
-            self.log_message(f"{info['name']}: bundled {info['bundled']}, latest {info['latest']} ({len(releases)} releases)")
-        self.log_message("Version check complete. Select a version and press Download.")
+            self.ver_log_message(
+                f"{info['name']}: in installer {in_inst}, online {latest} ({len(releases)} releases)"
+            )
+        self.ver_log_message("Version check complete. Select a version and press Download into installer.")
 
     def on_download(self, key: str):
         if self.download_worker and self.download_worker.isRunning():
@@ -288,48 +370,49 @@ class MainWindow(QMainWindow):
             return
 
         asset = release["assets"][0]
-        default_name = asset.get("name") or f"{key}-{release['tag_name']}.zip"
-        dest, _ = QFileDialog.getSaveFileName(
-            self, "Save payload", default_name, "All files (*)"
+        dest_dir = payload_download_dir(key)
+        dest = dest_dir / (asset.get("name") or f"{key}-{release['tag_name']}.zip")
+
+        reply = QMessageBox.question(
+            self, "Replace installer payload",
+            f"Download {asset.get('name')} and replace the payload stored in this installer for {key}?\n\n"
+            f"It will be saved to:\n{dest}",
+            QMessageBox.Yes | QMessageBox.No
         )
-        if not dest:
+        if reply != QMessageBox.Yes:
             return
 
-        self.log_message(f"Downloading {asset['name']} → {dest}")
+        self.ver_log_message(f"Downloading {asset['name']} → {dest}")
         btn = self.ver_download_btns.get(key)
         if btn:
             btn.setEnabled(False)
             btn.setText("Downloading…")
 
-        self.download_worker = DownloadWorker(asset["url"], Path(dest))
-        self.download_worker.finished.connect(lambda ok, msg, k=key: self.on_download_finished(k, ok, msg))
+        self.download_worker = DownloadWorker(asset["url"], dest)
+        self.download_worker.finished.connect(
+            lambda ok, msg, k=key, tag=release["tag_name"].lstrip("v"): self.on_download_finished(k, tag, ok, msg)
+        )
         self.download_worker.start()
 
-    def on_download_finished(self, key: str, ok: bool, message: str):
+    def on_download_finished(self, key: str, tag: str, ok: bool, message: str):
         btn = self.ver_download_btns.get(key)
         if btn:
             btn.setEnabled(True)
-            btn.setText("Download")
+            btn.setText("Download into installer")
         if ok:
-            self.log_message(f"Downloaded: {message}")
-            QMessageBox.information(self, "Download", f"Saved to:\n{message}")
+            save_stored_version(key, tag)
+            self.stored = load_stored_versions()
+            labels = self.ver_labels.get(key)
+            if labels:
+                labels["in_installer"].setText(tag)
+            self.ver_log_message(f"Payload replaced. Installer now has {key} {tag}")
+            QMessageBox.information(self, "Download", f"Saved into installer:\n{message}")
         else:
-            self.log_message(f"Download failed: {message}")
+            self.ver_log_message(f"Download failed: {message}")
             QMessageBox.warning(self, "Download", message)
 
     def on_versions_error(self, message: str):
         self.check_ver_btn.setEnabled(True)
-        self.check_ver_btn.setText("Check for updates")
-        self.log_message(f"Version check failed: {message}")
+        self.check_ver_btn.setText("Check versions")
+        self.ver_log_message(f"Version check failed: {message}")
         QMessageBox.warning(self, "Version check", message)
-
-    def open_cic_usb(self):
-        if self.cic_window is None:
-            self.cic_window = CicUsbWindow(self)
-        self.cic_window.show()
-        self.cic_window.raise_()
-        self.cic_window.activateWindow()
-
-    def open_about(self):
-        dlg = AboutDialog(self)
-        dlg.exec()

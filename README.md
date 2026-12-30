@@ -45,6 +45,10 @@ Installer wrapper by **Incoo**.
 
 ### Transitional PySide6 app (Windows EXE)
 
+Top tabs: **Installing** · **Preparing CIC USB Stick** · **Payload Versions** · **About**.
+
+Payload Versions shows the version on the head unit (when connected), the version stored in this installer, and the latest online. **Download into installer** replaces the payload kept inside the installer.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File build_windows.ps1
 ```

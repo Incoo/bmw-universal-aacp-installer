@@ -20,6 +20,7 @@ exe = EXE(
     a.datas,
     [],
     name='BMW-Universal-AACP-Installer',
+    icon=str(root / 'ui' / 'assets' / 'icon.ico'),
     upx=False,              # UPX makes virus scanners suspicious and can damage Qt's DLLs
     console=False,
 )

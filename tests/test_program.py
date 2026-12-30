@@ -12,9 +12,17 @@ def test_settings_survive_and_never_hold_a_password(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "settings_file", lambda: tmp_path / "a" / "settings.json")
     assert settings.load() == settings.DEFAULTS
     values = {"system": "cic", "host": "10.0.0.1", "right_hand": True, "auto_open": False}
-    settings.save({**values, "password": "secret"})
-    assert settings.load() == values
+    settings.save({**values, "password": "secret"})          # a caller that omits geometry still works
+    loaded = settings.load()
+    assert {k: loaded[k] for k in values} == values
     assert "secret" not in (tmp_path / "a" / "settings.json").read_text()
+
+
+def test_window_geometry_is_remembered(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "settings_file", lambda: tmp_path / "settings.json")
+    settings.save({**settings.DEFAULTS, "width": 1100, "height": 800, "x": 40, "y": 60})
+    loaded = settings.load()
+    assert (loaded["width"], loaded["height"], loaded["x"], loaded["y"]) == (1100, 800, 40, 60)
 
 
 @pytest.mark.parametrize("content", ["", "[]", '{"host": 5, "right_hand": "yes"}'])

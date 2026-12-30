@@ -5,7 +5,8 @@ from pathlib import Path
 
 from core.detector import DEFAULT_HOST
 
-DEFAULTS = {"system": "nbt", "host": DEFAULT_HOST, "right_hand": False, "auto_open": True}
+DEFAULTS = {"system": "nbt", "host": DEFAULT_HOST, "right_hand": False, "auto_open": True,
+            "width": 0, "height": 0, "x": -1, "y": -1}       # window geometry, 0/-1 means "not saved yet"
 
 
 def settings_file() -> Path:
@@ -28,7 +29,7 @@ def save(values: dict) -> None:
         path = settings_file()
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
-        part.write_text(json.dumps({key: values[key] for key in DEFAULTS}, indent=2), encoding="utf-8")
+        part.write_text(json.dumps({key: values.get(key, DEFAULTS[key]) for key in DEFAULTS}, indent=2), encoding="utf-8")
         part.replace(path)
     except OSError:
         pass

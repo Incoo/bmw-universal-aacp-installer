@@ -1,9 +1,10 @@
 """BMW Universal AACP Installer: main window. Install · CIC USB stick · Downloads · About"""
+import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QPoint, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QFontDatabase, QGuiApplication, QIcon, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QProgressBar,
     QPushButton, QScrollArea, QTabWidget, QTextEdit, QVBoxLayout, QWidget
@@ -15,6 +16,7 @@ from core.cancel import Cancel
 from core.detector import HeadUnit, detect_head_unit, ssh_test
 from core.install_dispatcher import launch, prepare_installer
 from core.systems import GUIDE, STICK, SYSTEMS
+from core.paths import bundle_dir
 from core.updates import newer_version
 from core.version import CREDITS, INSTALLER_AUTHOR, INSTALLER_URL, VERSION
 from ui.cic_page import CicPage
@@ -42,7 +44,10 @@ def muted(text: str) -> QLabel:
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"BMW Universal AACP Installer  ·  {VERSION}")
+        self.setWindowTitle(f"CarPlay & Android Auto Installer for BMW  ·  {VERSION}")
+        icon = bundle_dir() / "ui" / "assets" / "icon.png"
+        if icon.exists():
+            self.setWindowIcon(QIcon(str(icon)))
         self.setMinimumSize(920, 640)
         self.resize(1000, 780)
         self.setStyleSheet(STYLESHEET)
@@ -52,6 +57,7 @@ class MainWindow(QMainWindow):
         self.facts = []             # what the last Detect looked at
         self.releases = {}          # key: what GitHub had at the last check
         self.remembered = settings.load()
+        self._dl = None             # (start time, last time, last bytes, rate) while downloading
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -82,11 +88,19 @@ class MainWindow(QMainWindow):
         footer.setObjectName("footer")
         box = QVBoxLayout(footer)
         box.setContentsMargins(24, 10, 24, 14)
+        bar_row = QHBoxLayout()
+        bar_row.setSpacing(12)
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
-        self.progress.setFixedHeight(4)
+        self.progress.setFixedHeight(6)
         self.progress.setRange(0, 1)
-        box.addWidget(self.progress)
+        bar_row.addWidget(self.progress, 1)
+        self.progress_label = QLabel()
+        self.progress_label.setObjectName("progresstext")
+        self.progress_label.setMinimumWidth(260)
+        self.progress_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        bar_row.addWidget(self.progress_label)
+        box.addLayout(bar_row)
         row = QHBoxLayout()
         row.addWidget(muted("Activity"), 1)
         self.cancel_btn = QPushButton("Cancel")
@@ -100,19 +114,54 @@ class MainWindow(QMainWindow):
         self.log_view = QTextEdit()
         self.log_view.setReadOnly(True)
         self.log_view.setFixedHeight(96)
+        mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        mono.setPointSize(10)
+        self.log_view.setFont(mono)
         box.addWidget(self.log_view)
         root.addWidget(footer)
 
         self.on_target()
         self.refresh_versions()
+        self._restore_geometry()
         self.say("Ready.")
+
+    def _restore_geometry(self):
+        w, h = self.remembered["width"], self.remembered["height"]
+        if w >= self.minimumWidth() and h >= self.minimumHeight():
+            self.resize(w, h)
+        x, y = self.remembered["x"], self.remembered["y"]
+        if x >= 0 and y >= 0:
+            screen = QGuiApplication.screenAt(QPoint(x, y))
+            if screen and screen.availableGeometry().contains(QPoint(x + 60, y + 20)):
+                self.move(x, y)
 
     # ------------------------------------------------------------------
     # Background jobs: one at a time
     # ------------------------------------------------------------------
-    def say(self, text: str):
-        self.lines.append(f"{datetime.now():%H:%M:%S}  {text}")
-        self.log_view.append(text)
+    LEVEL_COLOUR = {"ok": "#53c07a", "warn": "#e0a23c", "error": "#e86b6b", "info": "#d5dce3"}
+
+    @staticmethod
+    def _level(text: str) -> str:
+        low = text.lower()
+        if low.startswith("error") or "failed" in low or low.startswith("cancel"):
+            return "error"
+        if low.startswith("warning") or "could not" in low or "differ" in low or "missing" in low:
+            return "warn"
+        if "matches github" in low or "are correct" in low or "ready" in low or "finished" in low or "is here" in low:
+            return "ok"
+        return "info"
+
+    def say(self, text: str, level: str = None):
+        self.lines.append(f"{datetime.now():%H:%M:%S}  {text}")        # the report keeps plain text
+        cursor = self.log_view.textCursor()
+        cursor.movePosition(QTextCursor.End)
+        fmt = cursor.charFormat()
+        fmt.setForeground(QColor(self.LEVEL_COLOUR[level or self._level(text)]))
+        if self.log_view.toPlainText():
+            cursor.insertText("\n")
+        cursor.insertText(text, fmt)
+        self.log_view.setTextCursor(cursor)
+        self.log_view.ensureCursorVisible()
 
     def start(self, title: str, job, done, cancel: Cancel = None):
         """Run job(log, progress) in the background, then done(result) in the window. With cancel it can be stopped."""
@@ -122,6 +171,8 @@ class MainWindow(QMainWindow):
         self.tabs.setEnabled(False)
         self.cancel_btn.setEnabled(cancel is not None)
         self.progress.setRange(0, 0)
+        self._dl = None
+        self.progress_label.clear()
         outcome = {}
         self.worker = Worker(job, self, cancel)
         self.worker.log.connect(self.say)
@@ -131,9 +182,32 @@ class MainWindow(QMainWindow):
         self.worker.finished.connect(lambda: self._on_finished(outcome, done))
         self.worker.start()
 
-    def _on_progress(self, done: int, total: int):
-        self.progress.setRange(0, total)
-        self.progress.setValue(done)
+    @staticmethod
+    def _mb(n: int) -> str:
+        return f"{n / 1024 ** 2:.1f} MB"
+
+    def _on_progress(self, done: int, total: int, note: str = ""):
+        now = time.monotonic()
+        if self._dl is None or done < self._dl[2]:        # a new file starts counting from zero
+            self._dl = (now, now, done, 0.0)
+        start, last_time, last_bytes, rate = self._dl
+        if now - last_time >= 0.3:
+            step = (done - last_bytes) / (now - last_time)
+            rate = step if rate == 0 else rate * 0.6 + step * 0.4     # smooth it a little
+            self._dl = (start, now, done, rate)
+        parts = []
+        if note:
+            parts.append(note)
+        if total > 0:
+            self.progress.setRange(0, total)
+            self.progress.setValue(done)
+            parts.append(f"{done * 100 // total}%  \u00b7  {self._mb(done)} / {self._mb(total)}")
+        else:
+            self.progress.setRange(0, 0)
+            parts.append(self._mb(done))
+        if rate > 0:
+            parts.append(f"{self._mb(int(rate))}/s")
+        self.progress_label.setText("   ".join(parts))
 
     def _on_failed(self, text: str):
         self.say("Error: " + text)
@@ -144,6 +218,8 @@ class MainWindow(QMainWindow):
         self.worker = None
         self.progress.setRange(0, 1)
         self.progress.reset()
+        self.progress_label.clear()
+        self._dl = None
         self.cancel_btn.setEnabled(False)
         self.tabs.setEnabled(True)
         self.refresh_versions()
@@ -173,7 +249,8 @@ class MainWindow(QMainWindow):
     def remember(self):
         cic = self.cic_page.widget()
         settings.save({"system": self.target().key, "host": self.ip_edit.text().strip(),
-                       "right_hand": cic.side_combo.currentIndex() == 1, "auto_open": cic.open_combo.currentIndex() == 0})
+                       "right_hand": cic.side_combo.currentIndex() == 1, "auto_open": cic.open_combo.currentIndex() == 0,
+                       "width": self.width(), "height": self.height(), "x": self.x(), "y": self.y()})
 
     def check_for_update(self):
         """Quietly, when the program starts. Without internet nothing is shown."""

@@ -1,5 +1,5 @@
 """
-Modern dark theme for the BMW Universal AACP Installer.
+Modern dark theme for CarPlay & Android Auto Installer for BMW.
 Clean, professional, and easy to scan.
 """
 
@@ -69,6 +69,9 @@ QLineEdit, QComboBox, QTextEdit {
     color: #e8eaed;
     selection-background-color: #4c8dff;
 }
+QLineEdit:hover, QComboBox:hover {
+    border: 1px solid #4a515b;
+}
 QLineEdit:focus, QComboBox:focus, QTextEdit:focus {
     border: 1px solid #4c8dff;
 }
@@ -116,14 +119,16 @@ QPushButton {
     font-weight: 500;
 }
 QPushButton:hover {
-    background: #3a3f48;
+    background: #3a4149;
+    border: 1px solid #5a86c8;
 }
 QPushButton:pressed {
-    background: #23272f;
+    background: #20242b;
 }
 QPushButton:disabled {
-    color: #5c6370;
-    background: #23272f;
+    color: #5a616b;
+    background: #22262d;
+    border: 1px solid #2b2f37;
 }
 QPushButton[primary="true"] {
     background: #4c8dff;
@@ -176,7 +181,12 @@ QProgressBar {
 }
 QProgressBar::chunk {
     background: #4c8dff;
-    border-radius: 2px;
+    border-radius: 3px;
+}
+QLabel#progresstext {
+    color: #9aa0a6;
+    font-family: "Cascadia Mono", "Consolas", "Menlo", monospace;
+    font-size: 12px;
 }
 QLabel[muted="true"] {
     color: #9aa0a6;

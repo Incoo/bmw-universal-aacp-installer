@@ -6,7 +6,7 @@ from core.cancel import Cancelled
 
 class Worker(QThread):
     log = Signal(str)
-    progress = Signal(int, int)
+    progress = Signal(int, int, str)
     done = Signal(object)
     failed = Signal(str)
     cancelled = Signal()
@@ -17,10 +17,10 @@ class Worker(QThread):
         super().__init__(parent)
         self._job, self.cancel = job, cancel
 
-    def _progress(self, done: int, total: int):
+    def _progress(self, done: int, total: int, note: str = ""):
         if self.cancel:
             self.cancel.check()
-        self.progress.emit(done, total)
+        self.progress.emit(done, total, note)
 
     def run(self):
         try:

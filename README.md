@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1><img src="docs/images/hero.jpg" width="100%" alt="BMW Universal AACP Installer: one installer for CarPlay and Android Auto on CIC, NBT, NBT Evo ID4 and EntryNav2"></h1>
+<h1><img src="docs/images/hero.jpg" width="100%" alt="CarPlay & Android Auto Installer for BMW: one installer for CIC, NBT, NBT Evo and EntryNav2"></h1>
 
 [![Head units](https://img.shields.io/badge/head%20units-CIC%20%7C%20NBT%20%7C%20Evo%20ID4%20%7C%20EntryNav2-8e5cf7)](#compatibility)
 [![Platform](https://img.shields.io/badge/runs%20on-Windows-0a84ff)](#install)
@@ -12,6 +12,8 @@
 [![CIC USB stick](https://img.shields.io/badge/CIC%20USB%20stick-8e5cf7?style=for-the-badge)](#cic)
 [![Troubleshooting](https://img.shields.io/badge/Troubleshooting-d07f00?style=for-the-badge)](#troubleshooting)
 [![Report a problem](https://img.shields.io/badge/Report%20a%20problem-cf222e?style=for-the-badge)](../../issues/new)
+
+# CarPlay &amp; Android Auto Installer for BMW
 
 **One Windows program for CarPlay and Android Auto on BMW head units.**<br>
 It gets the right installer from the project that makes it, checks the download and starts it.
@@ -167,7 +169,7 @@ cd bmw-universal-aacp-installer
 powershell -ExecutionPolicy Bypass -File build_windows.ps1
 ```
 
-The EXE is then in `dist`. The script runs the tests first and shows the SHA-256 at the end.
+The EXE is then `dist\BMW-Universal-AACP-Installer.exe` (the file keeps that name; the program shows as "CarPlay & Android Auto Installer for BMW"). The script runs the tests, starts the EXE once to check it opens, and shows the SHA-256 at the end.
 
 <details>
 <summary><b>Run it from source, and where things are</b></summary>

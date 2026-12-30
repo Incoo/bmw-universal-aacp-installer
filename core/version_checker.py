@@ -167,19 +167,28 @@ def ensure_downloaded(key: str, progress=None, log: Callable[[str], None] = prin
 
 def download_all(progress=None, log: Callable[[str], None] = print) -> list[str]:
     """The recommended release for every system, to have them without internet. Returns what did not work."""
-    problems = []
+    problems, targets = [], []
     for key, info in check_all().items():
         label, release = SYSTEMS[key].label, recommended(info["releases"])
         if release is None:
             problems.append(f"{label}: {info['error'] or 'no release'}")
-            continue
-        entry = downloaded(key)
-        if entry and entry["tag"] == release["tag"]:
+        elif (entry := downloaded(key)) and entry["tag"] == release["tag"]:
             log(f"{label} {release['tag']} is already here.")
-            continue
-        log(f"Downloading {label} {release['tag']}…")
+        else:
+            targets.append((key, release))
+
+    total = len(targets)
+    for index, (key, release) in enumerate(targets, 1):
+        label = SYSTEMS[key].label
+        log(f"Downloading {label} {release['tag']}  ({index} of {total})")
+        note = f"{index} of {total}  \u00b7  {label}"
+
+        def file_progress(done, whole, note=note):
+            if progress:
+                progress(done, whole, note)
+
         try:
-            download_release(key, release, progress, log)
+            download_release(key, release, file_progress, log)
         except DownloadError as e:
             problems.append(f"{label}: {e}")
     return problems

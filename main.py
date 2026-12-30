@@ -20,7 +20,9 @@ def self_test() -> int:
         window = MainWindow()
         window.show()
         app.processEvents()
-        return 1 if QPixmap(str(bundle_dir() / "ui" / "assets" / "arrow.png")).isNull() else 0
+        assets = bundle_dir() / "ui" / "assets"
+        missing = [n for n in ("arrow.png", "icon.png", "icon.ico") if QPixmap(str(assets / n)).isNull() and not (assets / n).exists()]
+        return 1 if missing else 0
     except Exception:
         return 1
 
@@ -31,9 +33,14 @@ def main():
     from PySide6.QtWidgets import QApplication
     from ui.main_window import MainWindow
     app = QApplication(sys.argv)
-    app.setApplicationName("BMW Universal AACP Installer")
+    app.setApplicationName("CarPlay & Android Auto Installer for BMW")
     app.setApplicationVersion(VERSION)
     app.setOrganizationName("Incoo")
+    from PySide6.QtGui import QIcon
+    from core.paths import bundle_dir
+    icon = bundle_dir() / "ui" / "assets" / "icon.png"
+    if icon.exists():
+        app.setWindowIcon(QIcon(str(icon)))
     window = MainWindow()
     window.show()
     window.check_for_update()

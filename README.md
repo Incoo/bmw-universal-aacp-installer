@@ -6,52 +6,51 @@ CIC_HIGH · NBT · NBT Evo ID4 · EntryNav2 CarPlay · EntryNav2 Android Auto
 
 ## What you get
 
-- A single Windows program that installs CarPlay / Android Auto on the common BMW head units
-- **NBT-style interface** — left list menu with the dark background and red selection bar of the original NBT main menu
-- **Installing** — detect or pick the head unit, connect over ENET, install or update
-- **CIC USB Stick** — prepare a FAT32 USB stick for CIC (coding only, CarPlay, Android Auto, or combined)
-- **Payload Versions** — see the version on the head unit, the version stored in this installer, and the latest online. Download saves into a `temp/` folder next to the program
-- **About** — version and credits
+One Windows program that finds the right installer for your head unit, downloads it from the original project, checks it and starts it.
+
+- **Install**: pick or detect the head unit, then install or update
+- **CIC USB Stick**: prepare, verify or clear a FAT32 stick for the CIC
+- **Payload Versions**: what is on the car, what is downloaded, and what is online
+- **About**: version and credits
+
+This program never writes to a head unit itself. The upstream installers do that, with their own safety checks.
 
 ## Does it work in my car?
 
-| Head unit | iDrive | Method |
-|-----------|--------|--------|
-| CIC_HIGH | 3 | USB stick (FAT32) |
-| NBT | 4 | ENET / SSH |
-| NBT Evo ID4 | 4 | ENET / SSH |
-| EntryNav2 CarPlay | EntryEvo | ENET / SSH |
-| EntryNav2 Android Auto | EntryEvo | ENET / SSH |
+| Head unit | iDrive | How it installs |
+|-----------|--------|-----------------|
+| CIC_HIGH | 3 | USB stick prepared here |
+| NBT | 4 | valinet's installer, over ENET |
+| NBT Evo ID4 | 4 | cars-done's installer, over ENET |
+| EntryNav2 CarPlay | EntryEvo | oguzkarcan's installer, over ENET |
+| EntryNav2 Android Auto | EntryEvo | by hand over SSH: opens the project's instructions |
 
-You need a successful prior install path for each system. This program packages the community payloads and walks you through the steps.
+ENET installs need root access over SSH. This program does not open it for you.
 
 ## Install
 
-1. Download the Windows EXE from [Releases](https://github.com/Incoo/bmw-universal-aacp-installer/releases).
-2. Run it on a Windows PC.
-3. Pick the menu item that matches what you want to do.
+1. Get the EXE from [Releases](https://github.com/Incoo/bmw-universal-aacp-installer/releases), or [build it](#building-windows).
+2. Run it on a Windows PC. Connect to the internet once, to download the package, before you go to the car.
 
-**NBT / NBT Evo ID4 / EntryNav2**
+**NBT / NBT Evo ID4 / EntryNav2 CarPlay**
 
-- Connect the car with an ENET cable.
-- Enter the head unit IP (default `169.254.199.99`) and root password.
-- Press **Detect**, then **Install / Update**.
+1. Choose the head unit. If you are not sure, connect the ENET cable, enter the IP address (default `169.254.199.99`) and root password, and press **Detect**. It only reads.
+2. Press **Install / Update**. The upstream installer opens; enter the IP address and password there.
 
 **CIC_HIGH**
 
-- Open **CIC USB Stick**.
-- Insert a FAT32 USB stick, choose the stick type, and prepare it.
-- Insert the stick in the car and follow the on-screen prompts.
+1. Open **CIC USB Stick**, plug in a FAT32 stick and press **Prepare stick**. Every file is read back afterwards.
+2. Follow the steps shown in the program.
+
+What the CIC menu offers depends on the release: 2026.12.16 and 2026.12.19-pr2 contain CarPlay but not Android Auto. The program tells you.
+
+CarPlay and Android Auto on the CIC also need identity files that no release contains (`MFI/` and `AAHU.CRT` / `AAHU.KEY`). The program tells you if they are missing and never deletes yours.
 
 ## Payload versions
 
-The **Payload Versions** page checks three things:
+**Check online versions** lists the releases on GitHub. The newest stable release is preselected, or the newest pre-release if a project has no stable one.
 
-- Installed on the head unit (when connected)
-- Stored in this installer
-- Latest online (GitHub)
-
-**Download** fetches the selected release into `temp/<system>/` next to the EXE and updates the installer version. No confirmation dialog.
+**Download** saves the file to `temp/<system>/` next to the EXE and compares it with the SHA-256 on GitHub. If that folder cannot be written, `%LOCALAPPDATA%` is used. The file is checked again before every use.
 
 ## Building (Windows)
 
@@ -59,7 +58,7 @@ The **Payload Versions** page checks three things:
 powershell -ExecutionPolicy Bypass -File build_windows.ps1
 ```
 
-Requires Python 3.10+ and PySide6. The script builds a windowed EXE with PyInstaller.
+Requires Python 3.10+. To run from source: `pip install -r requirements.txt`, then `python main.py`.
 
 ## Credits
 

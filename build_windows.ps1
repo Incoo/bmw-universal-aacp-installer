@@ -1,24 +1,18 @@
-# Windows EXE build for Universal Installer
-# Run this on a Windows machine with Python 3.8+ and the project folder.
+# Builds dist\BMW-Universal-AACP-Installer.exe. Run on Windows with Python 3.10 or newer.
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-Write-Host "Installing dependencies..."
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m pip install pyinstaller
+function Run {
+    & $args[0] $args[1..($args.Count - 1)]
+    if ($LASTEXITCODE -ne 0) { throw "Failed: $args" }
+}
 
-Write-Host "Building EXE..."
-python -m PyInstaller --noconfirm --onefile --windowed `
-    --name "BMW-Universal-AACP-Installer" `
-    --add-data "payloads;payloads" `
-    --add-data "ui;ui" `
-    --add-data "core;core" `
-    --hidden-import=PySide6.QtCore `
-    --hidden-import=PySide6.QtGui `
-    --hidden-import=PySide6.QtWidgets `
-    main.py
+Run python -m pip install -r requirements.txt -r requirements-dev.txt
+Run python -m pytest -q
+Run python -m PyInstaller --noconfirm --clean universal-installer.spec
 
+$exe = "dist\BMW-Universal-AACP-Installer.exe"
 Write-Host ""
-Write-Host "Done. EXE is in dist\BMW-Universal-AACP-Installer.exe"
+Write-Host "Done: $exe"
+Write-Host "SHA-256: $((Get-FileHash $exe).Hash)"

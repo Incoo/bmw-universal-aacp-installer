@@ -3,15 +3,22 @@ Modern dark theme for the BMW Universal AACP Installer.
 Clean, professional, and easy to scan.
 """
 
+from core.paths import bundle_dir
+
+_ARROW = (bundle_dir() / "ui" / "assets" / "arrow.png").as_posix()
+
 STYLESHEET = """
 QMainWindow, QWidget {
     background-color: #1a1d23;
     color: #e8eaed;
-    font-family: \"Segoe UI\", \"Inter\", \"Helvetica Neue\", Arial, sans-serif;
+    font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
     font-size: 13px;
 }
 
 /* Top tabs */
+QTabBar {
+    qproperty-drawBase: 0;
+}
 QTabWidget::pane {
     border: none;
     background: #1a1d23;
@@ -67,7 +74,31 @@ QLineEdit:focus, QComboBox:focus, QTextEdit:focus {
 }
 QComboBox::drop-down {
     border: none;
-    width: 20px;
+    width: 26px;
+}
+QComboBox::down-arrow {
+    image: url("%ARROW%");
+    width: 12px;
+    height: 12px;
+}
+QComboBox:disabled {
+    color: #5c6370;
+}
+QRadioButton {
+    spacing: 8px;
+    padding: 2px 0;
+}
+QRadioButton::indicator {
+    width: 14px;
+    height: 14px;
+    border: 1px solid #5c6370;
+    border-radius: 8px;
+    background: #16191e;
+}
+QRadioButton::indicator:checked {
+    border: 1px solid #4c8dff;
+    background: qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5,
+                                stop:0 #4c8dff, stop:0.55 #4c8dff, stop:0.65 #16191e, stop:1 #16191e);
 }
 QComboBox QAbstractItemView {
     background: #23272f;
@@ -94,30 +125,62 @@ QPushButton:disabled {
     color: #5c6370;
     background: #23272f;
 }
-QPushButton[primary=\"true\"] {
+QPushButton[primary="true"] {
     background: #4c8dff;
     border: none;
     color: #ffffff;
     font-weight: 600;
 }
-QPushButton[primary=\"true\"]:hover {
+QPushButton[primary="true"]:hover {
     background: #6aa1ff;
 }
-QPushButton[primary=\"true\"]:pressed {
+QPushButton[primary="true"]:disabled {
+    background: #2e333c;
+    color: #5c6370;
+}
+QPushButton[primary="true"]:pressed {
     background: #3a7be0;
 }
 
 /* Labels */
-QLabel {
+QLabel, QRadioButton {
     color: #e8eaed;
+    background: transparent;
 }
-QLabel[muted=\"true\"] {
+QRadioButton:disabled, QLabel:disabled {
+    color: #5c6370;
+}
+QLabel#note {
+    background: #23272f;
+    border: 1px solid #2e333c;
+    border-radius: 8px;
+    padding: 12px 14px;
+}
+QFrame#card {
+    background: #23272f;
+    border: 1px solid #2e333c;
+    border-radius: 8px;
+}
+QFrame#footer {
+    background: #12151a;
+    border-top: 1px solid #2e333c;
+}
+QProgressBar {
+    background: #23272f;
+    border: none;
+    border-radius: 2px;
+}
+QProgressBar::chunk {
+    background: #4c8dff;
+    border-radius: 2px;
+}
+QLabel[muted="true"] {
     color: #9aa0a6;
 }
 
 /* Status / log */
 QTextEdit {
-    font-family: \"Cascadia Mono\", \"Consolas\", \"Menlo\", monospace;
+    font-family: "Cascadia Mono", "Consolas", "Menlo", monospace;
     font-size: 12px;
 }
 
@@ -138,4 +201,4 @@ QScrollBar::handle:vertical:hover {
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0;
 }
-"""
+""".replace("%ARROW%", _ARROW)

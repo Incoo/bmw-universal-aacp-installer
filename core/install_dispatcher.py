@@ -1,71 +1,66 @@
 """
-Install dispatcher for NBT and NBT Evo ID4.
-Thin wrappers around the original installer modules.
+Starts the upstream project's own Windows installer.
+
+This program does not write to the head unit itself. The upstream installers check the exact unit and software, read
+every file back and know how to undo; a second implementation here would have to follow each of their releases.
 """
+import os
+import shutil
 import sys
-from pathlib import Path
+import zipfile
+from pathlib import Path, PurePosixPath
 
-def _base_dir() -> Path:
-    if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
-        return Path(sys._MEIPASS)
-    return Path(__file__).parent.parent
+from core.version_checker import verified_file
 
-PAYLOADS = _base_dir() / "payloads"
 
 class InstallError(Exception):
     pass
 
-def _add_path(p: Path):
-    s = str(p)
-    if s not in sys.path:
-        sys.path.insert(0, s)
 
-def check_nbt_evo(host: str, password: str, log=print) -> dict:
-    """Run a check against an NBT Evo ID4 head unit."""
-    src = PAYLOADS / "nbt_evo" / "installer_src"
-    if not src.exists():
-        raise InstallError("NBT Evo installer source not packaged")
-    _add_path(src)
+def safe_names(archive: zipfile.ZipFile) -> list[str]:
+    """The archive's file names, refusing any that would land outside the target folder."""
+    names = [i.filename for i in archive.infolist() if not i.is_dir()]
+    for name in names:
+        path = PurePosixPath(name)
+        if path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name:
+            raise InstallError("Unsafe path in the package: " + name)
+    return names
+
+
+def prepare_installer(key: str) -> Path:
+    """The upstream installer's EXE, unpacked if it came as a zip."""
+    package = verified_file(key)
+    if package.suffix.lower() == ".exe":
+        return package
+    target = package.with_suffix("")
+    if target.exists():
+        shutil.rmtree(target)       # always from the verified zip, never an older unpacked copy
     try:
-        import headunit
-        unit = headunit.HeadUnit(host, password)
-        with unit:
-            info = {}
-            def report(text):
-                log(text)
-                info["last"] = text
-            headunit.check(unit, report)
-            return {"ok": True, "info": info}
-    except Exception as e:
-        raise InstallError(str(e)) from e
+        with zipfile.ZipFile(package) as archive:
+            names = safe_names(archive)
+            archive.extractall(target)
+    except (zipfile.BadZipFile, OSError) as e:
+        raise InstallError(f"{package.name} could not be unpacked: {e}") from e
+    programs = [n for n in names if n.lower().endswith("installer.exe")]
+    if len(programs) != 1:
+        raise InstallError(f"No installer program found in {package.name}.")
+    return target / programs[0]
 
-def install_nbt_evo(host: str, password: str, log=print, accept=True) -> bool:
-    """Install / update on NBT Evo ID4. Requires a pre-built package in the expected location."""
-    src = PAYLOADS / "nbt_evo" / "installer_src"
-    _add_path(src)
+
+def launch(program: Path) -> None:
+    if os.name != "nt":
+        raise InstallError(f"The upstream installer runs on Windows only. It is here: {program}")
+    frozen = getattr(sys, "frozen", False)
+    if frozen:
+        # The upstream installers are PyInstaller programs too: they must not inherit this one's unpacked libraries
+        import ctypes
+        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        ctypes.windll.kernel32.SetDllDirectoryW(None)
     try:
-        import headunit
-        unit = headunit.HeadUnit(host, password)
-        # Package path expected by the original installer (user must have built it)
-        package = src.parent.parent.parent / "out" / "installer" / "package"
-        if not package.exists():
-            log("No pre-built package found. Build with make_package.py first, or place package next to installer_src.")
-            package = None
-        with unit:
-            def report(text):
-                log(text)
-            headunit.install(unit, report, package, accept=lambda _: accept)
-        return True
-    except Exception as e:
-        raise InstallError(str(e)) from e
-
-def check_nbt(host: str, password: str, log=print) -> dict:
-    """Placeholder check for original NBT. Wire to nbt_aa_installer when ready."""
-    log(f"NBT check against {host} (placeholder — wire to nbt_aa_installer)")
-    return {"ok": True, "note": "placeholder"}
-
-def install_nbt(host: str, password: str, log=print, **kwargs) -> bool:
-    """Placeholder install for original NBT."""
-    log(f"NBT install against {host} (placeholder — wire to nbt_aa_installer)")
-    log("The full nbt_aa_installer.py is packaged under payloads/nbt/installer_src/")
-    return False
+        os.startfile(program, cwd=str(program.parent))
+    except OSError as e:
+        raise InstallError(f"Windows did not start {program.name}: {e}") from e
+    finally:
+        if frozen:
+            os.environ.pop("PYINSTALLER_RESET_ENVIRONMENT", None)
+            ctypes.windll.kernel32.SetDllDirectoryW(sys._MEIPASS)

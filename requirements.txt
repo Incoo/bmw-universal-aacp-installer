@@ -1,2 +1,2 @@
-PySide6>=6.4
-pyinstaller>=6.0
+PySide6-Essentials>=6.5
+paramiko>=3.4,<4    # 4 dropped the old SSH algorithms these head units need

@@ -1,166 +1,162 @@
-"""
-Version checker for NBT, NBT Evo ID4, and CIC releases on GitHub.
-Supports listing releases and downloading assets into the installer.
-"""
+"""GitHub releases of the upstream projects: list, download, verify, remember."""
+import hashlib
 import json
-import urllib.request
+import re
 import urllib.error
+import urllib.request
 from pathlib import Path
-from typing import Optional, Callable
+from typing import Callable, Optional
 
-# Known GitHub repos
-REPOS = {
-    "nbt": {
-        "owner": "valinet",
-        "repo": "nbt-aacp",
-        "name": "NBT (nbt-aacp)",
-    },
-    "nbt_evo": {
-        "owner": "cars-done",
-        "repo": "NBT-EVO-ID4-AACP",
-        "name": "NBT Evo ID4",
-    },
-    "cic": {
-        "owner": "wdijahah",
-        "repo": "bmw-cic-mmi",
-        "name": "CIC (bmw-cic-mmi)",
-    },
-}
+from core.paths import downloads_dir
+from core.systems import SYSTEMS
 
-# Versions bundled with this installer build (update these when packaging a new release)
-BUNDLED = {
-    "nbt": "2026.12.29.203-f623ed30",
-    "nbt_evo": "1.7.2-beta",
-    "cic": "2026.12.19-pr2",
-}
+HEADERS = {"User-Agent": "BMW-Universal-AACP-Installer"}
+
+
+class DownloadError(Exception):
+    pass
 
 
 def _parse_release(data: dict) -> dict:
     return {
-        "tag_name": data.get("tag_name", ""),
-        "name": data.get("name", ""),
-        "html_url": data.get("html_url", ""),
-        "published_at": data.get("published_at", ""),
-        "prerelease": data.get("prerelease", False),
+        "tag": data.get("tag_name") or "",
+        "url": data.get("html_url") or "",
+        "prerelease": bool(data.get("prerelease")),
         "assets": [
-            {"name": a.get("name"), "url": a.get("browser_download_url"), "size": a.get("size")}
-            for a in data.get("assets", [])
+            {
+                "name": a.get("name") or "",
+                "url": a.get("browser_download_url") or "",
+                "size": a.get("size") or 0,
+                "digest": a.get("digest") or "",
+            }
+            for a in data.get("assets") or []
         ],
     }
 
 
-def get_latest_release(owner: str, repo: str) -> Optional[dict]:
-    """Query GitHub API for the latest release."""
-    url = f"https://api.github.com/repos/{owner}/{repo}/releases/latest"
+def list_releases(key: str, per_page: int = 20) -> list[dict]:
+    """Releases that hold a file for this system, newest first."""
+    system = SYSTEMS[key]
+    url = f"https://api.github.com/repos/{system.owner}/{system.repo}/releases?per_page={per_page}"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "BMW-Universal-AACP-Installer"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode())
-            return _parse_release(data)
-    except Exception:
-        return None
+        with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 429):
+            raise DownloadError("GitHub's request limit is reached. Try again in an hour.") from e
+        raise DownloadError(f"GitHub answered with error {e.code}.") from e
+    except (OSError, ValueError) as e:
+        raise DownloadError(f"No connection to GitHub ({getattr(e, 'reason', e)}).") from e
+    return [r for r in map(_parse_release, data) if system.pick_asset(r)]
 
 
-def list_releases(owner: str, repo: str, per_page: int = 15) -> list[dict]:
-    """Return a list of recent releases (newest first)."""
-    url = f"https://api.github.com/repos/{owner}/{repo}/releases?per_page={per_page}"
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "BMW-Universal-AACP-Installer"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode())
-            return [_parse_release(r) for r in data if isinstance(r, dict)]
-    except Exception:
-        return []
+def recommended(releases: list[dict]) -> Optional[dict]:
+    """The newest stable release, or the newest at all for projects that only publish pre-releases."""
+    return next((r for r in releases if not r["prerelease"]), releases[0] if releases else None)
 
 
 def check_all() -> dict:
-    """Return status for each system, including a list of available releases."""
+    """{key: {"releases": [...], "error": text or None}}: one project failing does not hide the others."""
     result = {}
-    for key, info in REPOS.items():
-        bundled = BUNDLED.get(key, "unknown")
-        releases = list_releases(info["owner"], info["repo"])
-        latest = releases[0] if releases else None
-        if latest:
-            tag = latest["tag_name"].lstrip("v")
-            up_to_date = tag == bundled or bundled in tag or tag in bundled
-            result[key] = {
-                "name": info["name"],
-                "bundled": bundled,
-                "latest": tag,
-                "up_to_date": up_to_date,
-                "url": latest["html_url"],
-                "prerelease": latest["prerelease"],
-                "assets": latest["assets"],
-                "releases": releases,
-            }
-        else:
-            result[key] = {
-                "name": info["name"],
-                "bundled": bundled,
-                "latest": "unavailable",
-                "up_to_date": None,
-                "url": f"https://github.com/{info['owner']}/{info['repo']}/releases",
-                "prerelease": False,
-                "assets": [],
-                "releases": [],
-            }
+    for key in SYSTEMS:
+        try:
+            result[key] = {"releases": list_releases(key), "error": None}
+        except DownloadError as e:
+            result[key] = {"releases": [], "error": str(e)}
     return result
 
 
-def payloads_dir() -> Path:
-    """Return the payloads directory, handling PyInstaller frozen EXE."""
-    import sys
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        return Path(sys._MEIPASS) / "payloads"
-    return Path(__file__).parent.parent / "payloads"
+# ---------------------------------------------------------------------------------------------------------------------
+# What is downloaded. versions.json: {key: {"tag", "file", "sha256"}}
+def _state_file() -> Path:
+    return downloads_dir() / "versions.json"
 
 
-def stored_version_path() -> Path:
-    return payloads_dir() / "versions.json"
-
-
-def load_stored_versions() -> dict:
-    """Return the versions currently stored in the installer (after downloads)."""
-    p = stored_version_path()
-    if p.exists():
-        try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    return dict(BUNDLED)
-
-
-def save_stored_version(key: str, version: str) -> None:
-    data = load_stored_versions()
-    data[key] = version
-    p = stored_version_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, indent=2), encoding="utf-8")
-
-
-def payload_download_dir(key: str) -> Path:
-    d = payloads_dir() / key / "downloaded"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
-
-
-def download_asset(url: str, dest: Path, progress: Optional[Callable[[int, int], None]] = None) -> bool:
-    """Download a release asset to dest. Returns True on success."""
+def _load_state() -> dict:
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "BMW-Universal-AACP-Installer"})
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            total = int(resp.headers.get("Content-Length", 0) or 0)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            downloaded = 0
-            with open(dest, "wb") as f:
-                while True:
-                    chunk = resp.read(64 * 1024)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    downloaded += len(chunk)
-                    if progress and total:
-                        progress(downloaded, total)
-        return True
-    except Exception:
-        return False
+        data = json.loads(_state_file().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def downloaded(key: str) -> Optional[dict]:
+    """{"tag", "path", "sha256"} of the downloaded release, None if there is none."""
+    entry = _load_state().get(key)
+    if not isinstance(entry, dict) or not {"tag", "file", "sha256"} <= entry.keys():
+        return None
+    path = downloads_dir() / key / Path(entry["file"]).name
+    return {"tag": entry["tag"], "path": path, "sha256": entry["sha256"]} if path.is_file() else None
+
+
+def verified_file(key: str) -> Path:
+    """The downloaded file, after checking that it is still the one that was downloaded."""
+    entry = downloaded(key)
+    if entry is None:
+        raise DownloadError(f"Nothing is downloaded for {SYSTEMS[key].label} yet.")
+    if sha256_of(entry["path"]) != entry["sha256"]:
+        raise DownloadError(f"{entry['path'].name} has changed since it was downloaded. Download it again.")
+    return entry["path"]
+
+
+def download_release(key: str, release: dict, progress: Optional[Callable[[int, int], None]] = None,
+                     log: Callable[[str], None] = print) -> Path:
+    """Download the release's file to temp/<system>/, compare its SHA-256 with GitHub's, and remember it."""
+    asset = SYSTEMS[key].pick_asset(release)
+    if asset is None:
+        raise DownloadError(f"{release['tag']} has no file for {SYSTEMS[key].label}.")
+    if not asset["url"].startswith("https://github.com/"):
+        raise DownloadError("Unexpected download address: " + asset["url"])
+    if not re.fullmatch(r"[\w.+-]+", asset["name"]):
+        raise DownloadError("Unexpected file name: " + asset["name"])
+
+    folder = downloads_dir() / key
+    folder.mkdir(parents=True, exist_ok=True)
+    dest, part = folder / asset["name"], folder / (asset["name"] + ".part")
+    digest, got = hashlib.sha256(), 0
+    try:
+        with urllib.request.urlopen(urllib.request.Request(asset["url"], headers=HEADERS), timeout=60) as resp, \
+                open(part, "wb") as f:
+            while chunk := resp.read(64 * 1024):
+                f.write(chunk)
+                digest.update(chunk)
+                got += len(chunk)
+                if progress:
+                    progress(got, asset["size"])
+        if asset["size"] and got != asset["size"]:
+            raise DownloadError(f"The download is incomplete ({got} of {asset['size']} bytes).")
+        if asset["digest"]:
+            if asset["digest"].lower() != "sha256:" + digest.hexdigest():
+                raise DownloadError("The SHA-256 differs from the one on GitHub. The file was deleted.")
+            log("SHA-256 matches GitHub's.")
+        else:
+            log("Warning: GitHub has no SHA-256 for this file, so it could not be checked.")
+        part.replace(dest)
+    except OSError as e:
+        raise DownloadError(f"Download failed: {getattr(e, 'reason', e)}") from e
+    finally:
+        part.unlink(missing_ok=True)
+
+    state = _load_state()
+    state[key] = {"tag": release["tag"], "file": asset["name"], "sha256": digest.hexdigest()}
+    _state_file().write_text(json.dumps(state, indent=2), encoding="utf-8")
+    return dest
+
+
+def ensure_downloaded(key: str, progress=None, log: Callable[[str], None] = print) -> Path:
+    """The verified download; fetches the recommended release if there is none."""
+    if downloaded(key) is None:
+        release = recommended(list_releases(key))
+        if release is None:
+            raise DownloadError(f"No release with a file for {SYSTEMS[key].label} was found.")
+        log(f"Downloading {SYSTEMS[key].label} {release['tag']}…")
+        download_release(key, release, progress, log)
+    return verified_file(key)

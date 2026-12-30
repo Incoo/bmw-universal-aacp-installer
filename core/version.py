@@ -29,6 +29,24 @@ CREDITS = [
         "description": "CarPlay / Android Auto for BMW CIC_HIGH (iDrive 3)",
     },
     {
+        "project": "EntryNav2 CarPlay",
+        "author": "oguzkarcan",
+        "url": "https://github.com/oguzkarcan/EntryNav2-CarPlay",
+        "description": "CarPlay for EntryNav2 head units",
+    },
+    {
+        "project": "EntryNav2 Android Auto",
+        "author": "Jiraiya43",
+        "url": "https://github.com/Jiraiya43/EntryNav2-Android-Auto",
+        "description": "Android Auto for EntryNav2 head units",
+    },
+    {
+        "project": "nbt-android-auto",
+        "author": "JayJay3071",
+        "url": "https://github.com/JayJay3071/nbt-android-auto",
+        "description": "Android Auto for BMW NBT",
+    },
+    {
         "project": "EWESB Coder (CIC coding)",
         "author": "EWESB",
         "url": "",

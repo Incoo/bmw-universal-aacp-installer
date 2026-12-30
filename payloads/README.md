@@ -1,12 +1,14 @@
 # Payloads
 
-This folder holds the installer sources and binary payloads for each head unit.
+Nothing is bundled here. CarPlay and Android Auto packages are downloaded from the upstream projects' releases into
+`temp/<system>/` when they are needed.
 
-## CIC coding (binary)
+## CIC coding (EWESB)
 
-The EWESB coding tools (`copie_scr.sh` + `CFW/` ELF binaries) are large binary files.
-They are not committed here. Place them under `payloads/cic/coding/` before building the EXE.
+The EWESB coding tools are not distributed with this project. To make a coding stick, put them next to the program
+(or here, before building the EXE):
 
-## NBT / NBT Evo
-
-The Python installer sources are included under `payloads/nbt/installer_src/` and `payloads/nbt_evo/installer_src/`.
+```
+payloads/cic/coding/copie_scr.sh
+payloads/cic/coding/CFW/
+```

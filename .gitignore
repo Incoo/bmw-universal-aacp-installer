@@ -6,3 +6,8 @@ build/
 *.spec.bak
 .DS_Store
 *.egg-info/
+
+temp/
+.pytest_cache/
+# EWESB coding files: not ours to distribute
+payloads/cic/

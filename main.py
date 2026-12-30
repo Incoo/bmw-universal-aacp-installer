@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Universal Installer for BMW CIC_HIGH, NBT, and NBT Evo ID4
+Universal installer for BMW CIC_HIGH, NBT, NBT Evo ID4 and EntryNav2
 CarPlay / Android Auto
 """
 import sys
@@ -12,7 +12,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("BMW Universal AACP Installer")
     app.setApplicationVersion(VERSION)
-    app.setOrganizationName("nbt-aacp")
+    app.setOrganizationName("Incoo")
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

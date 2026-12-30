@@ -1,68 +1,47 @@
-"""
-BMW Universal AACP Installer — main window.
-Clean tabbed interface: Install · CIC USB · Versions · About
-"""
+"""BMW Universal AACP Installer: main window. Install · CIC USB stick · Payload versions · About"""
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QComboBox, QGroupBox, QTextEdit, QLineEdit,
-    QMessageBox, QStackedWidget, QFormLayout, QTabWidget,
-    QFrame, QSizePolicy
+    QComboBox, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QProgressBar,
+    QPushButton, QScrollArea, QTabWidget, QTextEdit, QVBoxLayout, QWidget
 )
-from PySide6.QtCore import Qt, QThread, Signal, QTimer
-from PySide6.QtGui import QFont
-from datetime import datetime
 
+from core import version_checker as versions
+from core.detector import DEFAULT_HOST, HeadUnit, detect_head_unit
+from core.install_dispatcher import launch, prepare_installer
+from core.systems import GUIDE, STICK, SYSTEMS
+from core.version import CREDITS, INSTALLER_AUTHOR, INSTALLER_URL, VERSION
+from ui.cic_page import CicPage
 from ui.theme import STYLESHEET
-from ui.cic_usb_window import CicUsbWindow
-from core.detector import detect_head_unit, HeadUnit
-from core.install_dispatcher import (
-    check_nbt_evo, install_nbt_evo, check_nbt, install_nbt, InstallError
-)
-from core.version_checker import (
-    check_all, BUNDLED, download_asset,
-    load_stored_versions, save_stored_version,
-)
-from core.version import VERSION, CREDITS, INSTALLER_AUTHOR, INSTALLER_URL
-from pathlib import Path
-import sys
+from ui.worker import Worker
+
+DETECTED = {HeadUnit.NBT: "nbt", HeadUnit.NBT_EVO_ID4: "nbt_evo"}
 
 
-class VersionCheckWorker(QThread):
-    finished = Signal(dict)
-    error = Signal(str)
-
-    def run(self):
-        try:
-            self.finished.emit(check_all())
-        except Exception as e:
-            self.error.emit(str(e))
+def scrollable(page: QWidget) -> QScrollArea:
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QFrame.NoFrame)
+    scroll.setWidget(page)
+    return scroll
 
 
-class DownloadWorker(QThread):
-    finished = Signal(bool, str)
-    progress = Signal(int, int)
-
-    def __init__(self, url: str, dest: Path):
-        super().__init__()
-        self.url = url
-        self.dest = dest
-
-    def run(self):
-        ok = download_asset(self.url, self.dest, progress=self.progress.emit)
-        self.finished.emit(ok, str(self.dest) if ok else \"Download failed\")
+def muted(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setProperty("muted", True)
+    label.setWordWrap(True)
+    return label
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f\"BMW Universal AACP Installer  ·  {VERSION}\")
+        self.setWindowTitle(f"BMW Universal AACP Installer  ·  {VERSION}")
         self.setMinimumSize(920, 640)
+        self.resize(1000, 780)
         self.setStyleSheet(STYLESHEET)
-
-        self.version_worker = None
-        self.download_worker = None
-        self._release_data = {}
-        self.stored = load_stored_versions()
+        self.worker = None
+        self.releases = {}          # key: what GitHub had at the last check
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -70,341 +49,306 @@ class MainWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # Header bar
-        header = QFrame()
-        header.setFixedHeight(52)
-        header.setStyleSheet(\"background: #12151a; border-bottom: 1px solid #2e333c;\")
-        hlayout = QHBoxLayout(header)
-        hlayout.setContentsMargins(20, 0, 20, 0)
-
-        title = QLabel(\"BMW Universal AACP Installer\")
-        title.setStyleSheet(\"font-size: 15px; font-weight: 600; color: #ffffff;\")
-        hlayout.addWidget(title)
-
-        hlayout.addStretch()
-
-        self.clock = QLabel()
-        self.clock.setStyleSheet(\"color: #9aa0a6; font-size: 12px;\")
-        hlayout.addWidget(self.clock)
-
-        self._tick()
-        timer = QTimer(self)
-        timer.timeout.connect(self._tick)
-        timer.start(1000)
-
-        root.addWidget(header)
-
-        # Tabs
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
-        self.tabs.addTab(self._build_install_tab(), \"Install\")
-        self.tabs.addTab(self._build_cic_tab(), \"CIC USB Stick\")
-        self.tabs.addTab(self._build_versions_tab(), \"Payload Versions\")
-        self.tabs.addTab(self._build_about_tab(), \"About\")
+        self.install_page = self._build_install_tab()
+        self.cic_page = scrollable(CicPage(self))
+        self.versions_page = self._build_versions_tab()
+        self.tabs.addTab(self.install_page, "Install")
+        self.tabs.addTab(self.cic_page, "CIC USB Stick")
+        self.tabs.addTab(self.versions_page, "Payload Versions")
+        self.tabs.addTab(self._build_about_tab(), "About")
         root.addWidget(self.tabs, 1)
 
-    def _tick(self):
-        self.clock.setText(datetime.now().strftime(\"%H:%M\"))
+        # Below every tab: what is going on
+        footer = QFrame()
+        footer.setObjectName("footer")
+        box = QVBoxLayout(footer)
+        box.setContentsMargins(24, 10, 24, 14)
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(4)
+        self.progress.setRange(0, 1)
+        box.addWidget(self.progress)
+        self.log_view = QTextEdit()
+        self.log_view.setReadOnly(True)
+        self.log_view.setFixedHeight(96)
+        box.addWidget(self.log_view)
+        root.addWidget(footer)
+
+        self.on_target()
+        self.refresh_versions()
+        self.say("Ready.")
+
+    # ------------------------------------------------------------------
+    # Background jobs: one at a time
+    # ------------------------------------------------------------------
+    def say(self, text: str):
+        self.log_view.append(text)
+
+    def start(self, title: str, job, done):
+        """Run job(log, progress) in the background, then done(result) in the window."""
+        if self.worker is not None:
+            return
+        self.say(title)
+        self.tabs.setEnabled(False)
+        self.progress.setRange(0, 0)
+        self.worker = Worker(job, self)
+        self.worker.log.connect(self.say)
+        self.worker.progress.connect(self._on_progress)
+        self.worker.done.connect(done)
+        self.worker.failed.connect(self._on_failed)
+        self.worker.finished.connect(self._on_finished)
+        self.worker.start()
+
+    def _on_progress(self, done: int, total: int):
+        self.progress.setRange(0, total)
+        self.progress.setValue(done)
+
+    def _on_failed(self, text: str):
+        self.say("Error: " + text)
+        QMessageBox.warning(self, "That did not work", text)
+
+    def _on_finished(self):
+        self.worker.deleteLater()
+        self.worker = None
+        self.progress.setRange(0, 1)
+        self.progress.reset()
+        self.tabs.setEnabled(True)
+
+    def closeEvent(self, event):
+        if self.worker is not None:
+            self.say("Please wait until this step has finished.")
+            event.ignore()
 
     # ------------------------------------------------------------------
     # Install
     # ------------------------------------------------------------------
     def _build_install_tab(self) -> QWidget:
-        w = QWidget()
-        layout = QVBoxLayout(w)
-        layout.setSpacing(14)
-        layout.setContentsMargins(24, 20, 24, 20)
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(12)
+        layout.setContentsMargins(24, 16, 24, 12)
 
-        intro = QLabel(\"Select a head unit, connect via ENET, then install or update.\")
-        intro.setStyleSheet(\"color: #9aa0a6;\")
-        layout.addWidget(intro)
-
-        # Head unit
-        sys_group = QGroupBox(\"Head Unit\")
-        sys_layout = QHBoxLayout(sys_group)
+        group = QGroupBox("Head unit")
+        box = QVBoxLayout(group)
         self.system_combo = QComboBox()
-        self.system_combo.addItems([
-            \"Auto-detect\",
-            \"CIC_HIGH\",
-            \"NBT\",
-            \"NBT Evo ID4\",
-            \"EntryNav2 CarPlay\",
-            \"EntryNav2 Android Auto\",
-        ])
-        sys_layout.addWidget(QLabel(\"Target:\"))
-        sys_layout.addWidget(self.system_combo, 1)
-        detect_btn = QPushButton(\"Detect\")
-        detect_btn.clicked.connect(self.on_detect)
-        sys_layout.addWidget(detect_btn)
-        layout.addWidget(sys_group)
+        for system in SYSTEMS.values():
+            self.system_combo.addItem(system.label, system.key)
+        self.system_combo.currentIndexChanged.connect(self.on_target)
+        box.addWidget(self.system_combo)
+        self.target_note = muted("")
+        box.addWidget(self.target_note)
+        layout.addWidget(group)
 
-        # Connection
-        conn_group = QGroupBox(\"ENET Connection\")
-        conn_layout = QHBoxLayout(conn_group)
-        conn_layout.addWidget(QLabel(\"IP:\"))
-        self.ip_edit = QLineEdit(\"169.254.199.99\")
-        conn_layout.addWidget(self.ip_edit)
-        conn_layout.addWidget(QLabel(\"Password:\"))
+        group = QGroupBox("Not sure? Detect it over ENET")
+        box = QVBoxLayout(group)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("IP address:"))
+        self.ip_edit = QLineEdit(DEFAULT_HOST)
+        row.addWidget(self.ip_edit, 1)
+        row.addSpacing(8)
+        row.addWidget(QLabel("Root password:"))
         self.pass_edit = QLineEdit()
         self.pass_edit.setEchoMode(QLineEdit.Password)
-        self.pass_edit.setPlaceholderText(\"optional\")
-        conn_layout.addWidget(self.pass_edit)
-        layout.addWidget(conn_group)
+        row.addWidget(self.pass_edit, 1)
+        detect = QPushButton("Detect")
+        detect.clicked.connect(self.on_detect)
+        self.pass_edit.returnPressed.connect(self.on_detect)
+        row.addWidget(detect)
+        box.addLayout(row)
+        box.addWidget(muted("Only reads from the head unit. SSH must already be open. A CIC cannot be detected this way."))
+        layout.addWidget(group)
 
-        # Action
-        actions = QHBoxLayout()
-        actions.addStretch()
-        self.install_btn = QPushButton(\"Install / Update\")
-        self.install_btn.setProperty(\"primary\", True)
-        self.install_btn.setMinimumHeight(38)
-        self.install_btn.setMinimumWidth(160)
+        row = QHBoxLayout()
+        row.addStretch()
+        self.install_btn = QPushButton()
+        self.install_btn.setProperty("primary", True)
+        self.install_btn.setMinimumSize(200, 38)
         self.install_btn.clicked.connect(self.on_install)
-        actions.addWidget(self.install_btn)
-        layout.addLayout(actions)
+        row.addWidget(self.install_btn)
+        layout.addLayout(row)
+        layout.addStretch()
+        return page
 
-        # Log
-        log_group = QGroupBox(\"Log\")
-        log_layout = QVBoxLayout(log_group)
-        self.install_log = QTextEdit()
-        self.install_log.setReadOnly(True)
-        self.install_log.setFont(QFont(\"Cascadia Mono\", 9))
-        self.install_log.setMinimumHeight(180)
-        log_layout.addWidget(self.install_log)
-        layout.addWidget(log_group, 1)
+    def target(self):
+        return SYSTEMS[self.system_combo.currentData()]
 
-        self.log_message(\"Ready. Select a head unit or press Detect.\")
-        return w
+    def on_target(self):
+        system = self.target()
+        if system.method == STICK:
+            note, button = "Installs from a USB stick that this program prepares.", "Go to CIC USB Stick"
+        elif system.method == GUIDE:
+            note = ("The project has no Windows installer. It describes the steps over SSH; "
+                    "Payload Versions downloads the package for it.")
+            button = "Open instructions"
+        else:
+            note = (f"Downloads the official installer by {system.owner}, checks it and starts it. "
+                    "Enter the IP address and root password there.")
+            button = "Install / Update"
+        self.target_note.setText(note)
+        self.install_btn.setText(button)
+
+    def on_detect(self):
+        host, password = self.ip_edit.text().strip(), self.pass_edit.text()
+
+        def done(found):
+            self.say(f"Detected: {found.unit.value}")
+            key = DETECTED.get(found.unit)
+            if key:
+                self.system_combo.setCurrentIndex(self.system_combo.findData(key))
+                self.version_rows[key]["car"].setText(found.installed or "not found")
+                self.say(f"Installed on it: {found.installed or 'no version found'}")
+            elif found.unit is HeadUnit.ENTRYNAV2:
+                self.system_combo.setCurrentIndex(self.system_combo.findData("entrynav2_cp"))
+                self.say("Choose CarPlay or Android Auto in the list.")
+            else:
+                self.say("None of the supported projects is made for this head unit. Do not install.")
+
+        self.start(f"Looking for a head unit at {host}…",
+                   lambda log, progress: detect_head_unit(host, password, log), done)
+
+    def on_install(self):
+        system = self.target()
+        if system.method == STICK:
+            self.tabs.setCurrentWidget(self.cic_page)
+            return
+        if system.method == GUIDE:
+            QDesktopServices.openUrl(QUrl(system.url + "#readme"))
+            return
+
+        def job(log, progress):
+            versions.ensure_downloaded(system.key, progress, log)
+            return prepare_installer(system.key)
+
+        def done(program):
+            self.refresh_versions()
+            tag = versions.downloaded(system.key)["tag"]
+            if QMessageBox.question(
+                    self, "Start the installer",
+                    f"Start {system.owner}'s installer for {system.label}, version {tag}?\n\n"
+                    "Before you install: park the car, switch the ignition on, connect a battery charger if you have "
+                    "one, and know who can restore the head unit.\n\n"
+                    "The installer is not signed, so Windows may warn you.") != QMessageBox.Yes:
+                self.say("Not started.")
+                return
+            try:
+                launch(program)
+                self.say(f"Started {program.name}. Continue in its window.")
+            except Exception as e:
+                self._on_failed(str(e))
+
+        self.start(f"Getting the installer for {system.label}…", job, done)
 
     # ------------------------------------------------------------------
-    # CIC USB
-    # ------------------------------------------------------------------
-    def _build_cic_tab(self) -> QWidget:
-        cic = CicUsbWindow()
-        cic.setWindowFlags(Qt.Widget)
-        cic.setWindowModality(Qt.NonModal)
-        return cic
-
-    # ------------------------------------------------------------------
-    # Payload Versions
+    # Payload versions
     # ------------------------------------------------------------------
     def _build_versions_tab(self) -> QWidget:
-        w = QWidget()
-        layout = QVBoxLayout(w)
+        page = QWidget()
+        layout = QVBoxLayout(page)
         layout.setSpacing(12)
-        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setContentsMargins(24, 16, 24, 12)
 
-        note = QLabel(
-            \"Compare the version installed on the head unit, the version bundled in this installer, \"
-            \"and the latest available online. Download replaces the bundled payload.\"
-        )
-        note.setWordWrap(True)
-        note.setStyleSheet(\"color: #9aa0a6;\")
-        layout.addWidget(note)
+        row = QHBoxLayout()
+        row.addWidget(muted("Downloads come from the projects' GitHub releases and are compared with GitHub's SHA-256."), 1)
+        check = QPushButton("Check online versions")
+        check.clicked.connect(self.on_check_versions)
+        row.addWidget(check)
+        layout.addLayout(row)
 
-        self.ver_labels = {}
-        self.ver_combos = {}
-        self.ver_download_btns = {}
-
-        systems = [
-            (\"nbt\", \"NBT\"),
-            (\"nbt_evo\", \"NBT Evo ID4\"),
-            (\"cic\", \"CIC\"),
-            (\"entrynav2_cp\", \"EntryNav2 CarPlay\"),
-            (\"entrynav2_aa\", \"EntryNav2 Android Auto\"),
-        ]
-        for key, label in systems:
-            group = QGroupBox(label)
-            form = QFormLayout(group)
-            form.setSpacing(8)
-
-            installed_lbl = QLabel(\"— (connect to check)\")
-            installed_lbl.setStyleSheet(\"color: #9aa0a6;\")
-            in_installer_lbl = QLabel(self.stored.get(key, BUNDLED.get(key, \"?\")))
-            online_lbl = QLabel(\"—\")
-            online_lbl.setStyleSheet(\"color: #9aa0a6;\")
-
-            form.addRow(\"Installed on head unit:\", installed_lbl)
-            form.addRow(\"In this installer:\", in_installer_lbl)
-            form.addRow(\"Latest online:\", online_lbl)
-
-            row = QHBoxLayout()
+        card = QFrame()
+        card.setObjectName("card")
+        grid = QGridLayout(card)
+        grid.setContentsMargins(16, 14, 16, 14)
+        grid.setHorizontalSpacing(18)
+        grid.setVerticalSpacing(14)
+        for column, title in enumerate(("Head unit", "On the car", "Downloaded", "Available online", "")):
+            grid.addWidget(muted(title), 0, column)
+        self.version_rows = {}
+        for line, system in enumerate(SYSTEMS.values(), 1):
+            name = QLabel(system.label)
+            name.setStyleSheet("font-weight: 600;")
             combo = QComboBox()
-            combo.setMinimumWidth(220)
-            combo.addItem(\"check first\")
+            combo.setMinimumWidth(270)
+            combo.addItem("not checked yet")
             combo.setEnabled(False)
-            self.ver_combos[key] = combo
-            row.addWidget(combo, 1)
-            dl_btn = QPushButton(\"Download\")
-            dl_btn.setEnabled(False)
-            dl_btn.clicked.connect(lambda checked=False, k=key: self.on_download(k))
-            self.ver_download_btns[key] = dl_btn
-            row.addWidget(dl_btn)
-            form.addRow(\"Select version:\", row)
-
-            self.ver_labels[key] = {
-                \"installed\":: installed_lbl,
-                \"in_installer\":: in_installer_lbl,
-                \"online\":: online_lbl,
-            }
-            layout.addWidget(group)
-
+            button = QPushButton("Download")
+            button.setEnabled(False)
+            button.clicked.connect(lambda _=False, key=system.key: self.on_download(key))
+            cells = {"car": muted("–"), "local": muted("–"), "online": combo, "button": button}
+            for column, widget in enumerate((name, *cells.values())):
+                grid.addWidget(widget, line, column)
+            self.version_rows[system.key] = cells
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(2, 1)
+        layout.addWidget(card)
+        layout.addWidget(muted("\"On the car\" is filled in by Detect, for NBT and NBT Evo ID4."))
         layout.addStretch()
+        return page
 
-        bottom = QHBoxLayout()
-        bottom.addStretch()
-        check_btn = QPushButton(\"Check online versions\")
-        check_btn.clicked.connect(self.on_check_versions)
-        bottom.addWidget(check_btn)
-        layout.addLayout(bottom)
+    def refresh_versions(self):
+        for key, cells in self.version_rows.items():
+            entry = versions.downloaded(key)
+            cells["local"].setText(entry["tag"] if entry else "nothing yet")
 
-        return w
+    def on_check_versions(self):
+        def done(result):
+            for key, info in result.items():
+                cells, combo = self.version_rows[key], self.version_rows[key]["online"]
+                self.releases[key] = info["releases"]
+                combo.clear()
+                for release in info["releases"]:
+                    combo.addItem(release["tag"] + ("  (pre-release)" if release["prerelease"] else ""))
+                best = versions.recommended(info["releases"])
+                if best:
+                    combo.setCurrentIndex(info["releases"].index(best))
+                    entry = versions.downloaded(key)
+                    if entry and entry["tag"] != best["tag"]:
+                        self.say(f"{SYSTEMS[key].label}: {best['tag']} is available, {entry['tag']} is downloaded.")
+                else:
+                    combo.addItem("unavailable" if info["error"] else "no release")
+                    if info["error"]:
+                        self.say(f"{SYSTEMS[key].label}: {info['error']}")
+                combo.setEnabled(bool(best))
+                cells["button"].setEnabled(bool(best))
+            self.say("Version check finished.")
+
+        self.start("Asking GitHub for releases…", lambda log, progress: versions.check_all(), done)
+
+    def on_download(self, key: str):
+        release = self.releases[key][self.version_rows[key]["online"].currentIndex()]
+
+        def done(path):
+            self.refresh_versions()
+            self.say(f"Saved {path}")
+
+        self.start(f"Downloading {SYSTEMS[key].label} {release['tag']}…",
+                   lambda log, progress: versions.download_release(key, release, progress, log), done)
 
     # ------------------------------------------------------------------
     # About
     # ------------------------------------------------------------------
     def _build_about_tab(self) -> QWidget:
-        w = QWidget()
-        layout = QVBoxLayout(w)
-        layout.setSpacing(12)
-        layout.setContentsMargins(24, 20, 24, 20)
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(10)
+        layout.setContentsMargins(24, 16, 24, 12)
 
-        title = QLabel(f\"BMW Universal AACP Installer  {VERSION}\")
-        title.setStyleSheet(\"font-size: 16px; font-weight: 600;\")
-        layout.addWidget(title)
+        def link(url: str) -> str:
+            return f"<a href='{url}' style='color:#4c8dff;'>{url}</a>"
 
-        meta = QLabel(f\"by {INSTALLER_AUTHOR}  ·  {INSTALLER_URL}\")
-        meta.setStyleSheet(\"color: #9aa0a6;\")
-        meta.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        layout.addWidget(meta)
-
-        layout.addSpacing(8)
-
-        credits_group = QGroupBox(\"Upstream projects\")
-        clayout = QVBoxLayout(credits_group)
+        lines = [f"<p style='font-size:16px;'><b>BMW Universal AACP Installer {VERSION}</b></p>"
+                 f"<p>by {INSTALLER_AUTHOR}<br>{link(INSTALLER_URL)}</p>"
+                 "<p>Use at your own risk. These are community projects; a failed installation can leave the head unit "
+                 "unusable. Not affiliated with BMW AG, MINI, Apple or Google.</p>"
+                 "<p><b>The work is theirs</b></p>"]
         for c in CREDITS:
-            line = QLabel(f\"<b>{c['project']}</b> — {c['author']}\")
-            line.setTextFormat(Qt.RichText)
-            clayout.addWidget(line)
-            desc = QLabel(c[\"description\"])
-            desc.setStyleSheet(\"color: #9aa0a6; margin-bottom: 6px;\")
-            desc.setWordWrap(True)
-            clayout.addWidget(desc)
-            if c.get(\"url\"):
-                url = QLabel(f\"<a href='{c['url']}' style='color:#4c8dff;'>{c['url']}</a>\")
-                url.setOpenExternalLinks(True)
-                url.setTextInteractionFlags(Qt.TextBrowserInteraction)
-                clayout.addWidget(url)
-            clayout.addSpacing(4)
-        layout.addWidget(credits_group)
-
+            lines.append(f"<p><b>{c['project']}</b> by {c['author']}<br>{c['description']}"
+                         + (f"<br>{link(c['url'])}" if c["url"] else "") + "</p>")
+        text = QLabel("".join(lines))
+        text.setTextFormat(Qt.RichText)
+        text.setWordWrap(True)
+        text.setOpenExternalLinks(True)
+        layout.addWidget(text)
         layout.addStretch()
-        return w
-
-    # ------------------------------------------------------------------
-    # Actions
-    # ------------------------------------------------------------------
-    def log_message(self, text: str):
-        self.install_log.append(text)
-        self.install_log.verticalScrollBar().setValue(
-            self.install_log.verticalScrollBar().maximum()
-        )
-
-    def on_detect(self):
-        self.log_message(\"Detecting head unit…\")
-        try:
-            unit = detect_head_unit(self.ip_edit.text().strip(), self.pass_edit.text())
-            if unit:
-                self.log_message(f\"Detected: {unit.value}\")
-                idx = self.system_combo.findText(unit.value)
-                if idx >= 0:
-                    self.system_combo.setCurrentIndex(idx)
-            else:
-                self.log_message(\"Could not detect head unit.\")
-        except Exception as e:
-            self.log_message(f\"Detect failed: {e}\")
-
-    def on_install(self):
-        target = self.system_combo.currentText()
-        ip = self.ip_edit.text().strip()
-        password = self.pass_edit.text()
-        self.log_message(f\"Starting install for {target} at {ip}…\")
-        try:
-            if target == \"NBT Evo ID4\":
-                install_nbt_evo(ip, password)
-            elif target == \"NBT\":
-                install_nbt(ip, password)
-            else:
-                self.log_message(f\"Install path for {target} is not yet wired in this build.\")
-                return
-            self.log_message(\"Install finished.\")
-        except InstallError as e:
-            self.log_message(f\"Install error: {e}\")
-        except Exception as e:
-            self.log_message(f\"Unexpected error: {e}\")
-
-    def on_check_versions(self):
-        if self.version_worker and self.version_worker.isRunning():
-            return
-        self.log_message(\"Checking GitHub releases…\")
-        self.version_worker = VersionCheckWorker()
-        self.version_worker.finished.connect(self._on_versions_ready)
-        self.version_worker.error.connect(lambda e: self.log_message(f\"Version check failed: {e}\"))
-        self.version_worker.start()
-
-    def _on_versions_ready(self, data: dict):
-        self._release_data = data
-        for key, info in data.items():
-            if key not in self.ver_labels:
-                continue
-            online = info.get(\"latest\", \"—\")
-            self.ver_labels[key][\"online\"].setText(str(online))
-            combo = self.ver_combos[key]
-            combo.clear()
-            releases = info.get(\"releases\", [])
-            for r in releases:
-                combo.addItem(r.get(\"tag\", r.get(\"name\", \"?\")))
-            combo.setEnabled(bool(releases))
-            self.ver_download_btns[key].setEnabled(bool(releases))
-        self.log_message(\"Version check complete.\")
-
-    def on_download(self, key: str):
-        combo = self.ver_combos.get(key)
-        if not combo or combo.currentIndex() < 0:
-            return
-        tag = combo.currentText()
-        info = self._release_data.get(key, {})
-        releases = info.get(\"releases\", [])
-        asset_url = None
-        for r in releases:
-            if r.get(\"tag\") == tag or r.get(\"name\") == tag:
-                asset_url = r.get(\"asset_url\") or r.get(\"url\")
-                break
-        if not asset_url:
-            self.log_message(f\"No download URL for {key} {tag}\")
-            return
-
-        # Save next to the executable / script
-        if getattr(sys, \"frozen\", False):
-            base = Path(sys.executable).parent
-        else:
-            base = Path(__file__).parent.parent
-        dest_dir = base / \"temp\"
-        dest_dir.mkdir(exist_ok=True)
-        dest = dest_dir / f\"{key}-{tag}.zip\"
-
-        self.log_message(f\"Downloading {key} {tag} → {dest}\")
-        self.download_worker = DownloadWorker(asset_url, dest)
-        self.download_worker.finished.connect(
-            lambda ok, path, k=key, t=tag: self._on_download_done(ok, path, k, t)
-        )
-        self.download_worker.start()
-
-    def _on_download_done(self, ok: bool, path: str, key: str, tag: str):
-        if ok:
-            save_stored_version(key, tag)
-            self.stored[key] = tag
-            if key in self.ver_labels:
-                self.ver_labels[key][\"in_installer\"].setText(tag)
-            self.log_message(f\"Downloaded and stored {key} {tag}\")
-        else:
-            self.log_message(f\"Download failed: {path}\")
+        return scrollable(page)

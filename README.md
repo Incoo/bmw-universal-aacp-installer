@@ -1,68 +1,65 @@
-Universal Installer for BMW CIC_HIGH, NBT, and NBT Evo ID4
-CarPlay / Android Auto
+# BMW Universal AACP Installer
 
-**Version 1.0.0** (2026-12-29)
+**Version 1.0.0** · by **Incoo**
 
-A single Windows GUI that wraps three community projects so you can install Apple CarPlay / Android Auto on CIC_HIGH, NBT, and NBT Evo ID4 head units from one place.
+A single cross-platform installer for Apple CarPlay / Android Auto on BMW head units (CIC_HIGH, NBT, NBT Evo ID4, and more).
+
+## Direction
+
+This project is aligning with the architecture and UX of [koraykarcan/idrive-installer](https://github.com/koraykarcan/idrive-installer) (Tauri 2 + TypeScript, GPL-3.0).
+
+The full source of **idrive-installer v0.1.0-beta.5** is included under:
+
+```
+reference/idrive-installer/
+```
+
+That is the reference implementation we are building toward:
+
+- **Tauri desktop app** (macOS / Windows / Linux)
+- **On-demand package downloads** from upstream GitHub releases (not bundled)
+- **SHA-256 verification** of downloads
+- **Sidebar navigation**: Find My Unit · unit pages · Open SSH · How to Install · Logs · About
+- **English + Turkish** UI
+- **Pre-download** at home, then install in the car
+- **Unit finder** (map name + ENET probe)
+- **Logs with personal-data redaction**
+
+Our earlier PySide6 Windows-only skeleton remains in the root (`main.py`, `ui/`, `core/`) as a transitional prototype. The long-term app follows the Tauri model in `reference/idrive-installer/`.
 
 ## Credits
 
-This installer is a convenience wrapper. The real work lives in the upstream projects:
+Upstream packages (downloaded on demand, own licenses):
 
-- **NBT** — [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp)
+- **NBT** — [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp) / [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto)
 - **NBT Evo ID4** — [cars-done/NBT-EVO-ID4-AACP](https://github.com/cars-done/NBT-EVO-ID4-AACP)
 - **CIC** — [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)
-- **CIC coding** — EWESB Coder (copie_scr.sh + CFW)
+- **EntryNav2** — [oguzkarcan/EntryNav2-CarPlay](https://github.com/oguzkarcan/EntryNav2-CarPlay), [Jiraiya43/EntryNav2-Android-Auto](https://github.com/Jiraiya43/EntryNav2-Android-Auto)
 
-Installer by Incoo.
+**idrive-installer** by Koray Karcan and Oğuz Karcan (GPL-3.0).  
+See `reference/idrive-installer/NOTICE.md` and `LICENSE`.
 
-## Features
+Installer wrapper by **Incoo**.
 
-- System selector (Auto-detect / CIC_HIGH / NBT / NBT Evo ID4)
-- ENET connection fields for NBT / NBT Evo
-- CIC USB stick preparation window (coding / combined / CarPlay / Android Auto)
-- Async GitHub version checker with per-system dropdowns to select a release and download the asset for installation.
-- About dialog with credits
-- Single-file Windows EXE build
+## Development
 
-## Build a Windows EXE
-
-On a Windows machine:
+### Transitional PySide6 app (Windows EXE)
 
 ```powershell
-cd universal-installer
 powershell -ExecutionPolicy Bypass -File build_windows.ps1
 ```
 
-The EXE appears in `dist\BMW-Universal-AACP-Installer.exe`.
+### Reference Tauri app (idrive-installer)
 
-Alternatively, with the spec file:
-
-```powershell
-pip install pyinstaller
-pyinstaller universal-installer.spec
+```bash
+cd reference/idrive-installer
+npm install
+npm run tauri dev
 ```
 
-The build is a single-file windowed app (no console). Payloads under `payloads/` are bundled.
+## License
 
-## Structure
+The reference idrive-installer is **GPL-3.0**. Any work derived from it must stay GPL-3.0.  
+Head-unit packages are downloaded separately and keep their own licenses.
 
-- `main.py` — entry point
-- `ui/main_window.py` — main installer window
-- `ui/about_dialog.py` — About / credits
-- `ui/cic_usb_window.py` — CIC USB stick preparation
-- `core/version.py` — version and credits
-- `core/version_checker.py` — async GitHub release checks
-- `core/install_dispatcher.py` — NBT / NBT Evo install paths
-- `core/stick_preparer.py` — stick preparation logic
-- `core/detector.py` — head unit detection
-- `payloads/` — CIC coding, NBT, and NBT Evo installer sources
-
-## Current status
-
-- System selection + ENET fields
-- CIC USB stick preparation (real EWESB coding payload packaged under `payloads/cic/coding/`)
-- Version checker that queries GitHub releases for NBT (`valinet/nbt-aacp`), NBT Evo (`cars-done/NBT-EVO-ID4-AACP`), and CIC (`wdijahah/bmw-cic-mmi`) asynchronously (background thread) and compares them to the bundled versions.
-- NBT install path packaged (`payloads/nbt/installer_src/`) with a thin dispatcher (ready to fully wire)
-- Install dispatcher in `core/install_dispatcher.py`
-- About dialog with upstream credits
+This project is not affiliated with BMW AG, MINI, or Apple Inc.

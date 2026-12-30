@@ -14,6 +14,7 @@ from datetime import datetime
 
 from ui.nbt_menu import NbtMenu
 from ui.theme import NBT_STYLESHEET
+from ui.cic_usb_window import CicUsbWindow
 from core.detector import detect_head_unit, HeadUnit
 from core.install_dispatcher import (
     check_nbt_evo, install_nbt_evo, check_nbt, install_nbt, InstallError
@@ -76,6 +77,7 @@ class MainWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
+        # NBT status bar
         status = QFrame()
         status.setFixedHeight(36)
         status.setStyleSheet("background: #000; border-bottom: 1px solid #222;")
@@ -100,10 +102,12 @@ class MainWindow(QMainWindow):
 
         root.addWidget(status)
 
+        # Body: icon left + menu + content
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
 
+        # Left circular icon area
         icon_frame = QFrame()
         icon_frame.setFixedWidth(140)
         icon_frame.setStyleSheet("background: #000;")
@@ -123,12 +127,14 @@ class MainWindow(QMainWindow):
         icon_layout.addWidget(icon)
         body.addWidget(icon_frame)
 
+        # Menu list — animated NBT style
         self.menu = NbtMenu([label for _, label in self.MENU])
         self.menu.setFixedWidth(260)
         self.menu.activated.connect(self._on_menu_activated)
         self.menu.selectionChanged.connect(self._on_menu_preview)
         body.addWidget(self.menu)
 
+        # Content
         self.stack = QStackedWidget()
         self.stack.setStyleSheet("background: #000;")
         self.stack.addWidget(self._build_install_tab())
@@ -152,3 +158,5 @@ class MainWindow(QMainWindow):
 
     def _on_menu(self, row: int):
         self._on_menu_activated(row)
+
+    # ... rest of methods remain as in local file

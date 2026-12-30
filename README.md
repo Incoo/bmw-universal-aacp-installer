@@ -38,6 +38,10 @@ It gets the right installer from the project that makes it, checks the download 
 <td valign="top"><img src="docs/images/icons/eye.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Hands off the head unit</b><br>This program only reads from it. Installing is left to the original installers and their safety checks.</td>
 <td valign="top"><img src="docs/images/icons/download.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Your choice of version</b><br>Stable releases come first. Older ones and pre-releases are in the list too.</td>
 </tr>
+<tr>
+<td valign="top"><img src="docs/images/icons/car.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Ready for the car</b><br>Download everything at home. At the car you need no internet.</td>
+<td valign="top"><img src="docs/images/icons/wrench.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Help when it goes wrong</b><br>Clear reasons when Detect fails, and a problem report you can attach to an issue.</td>
+</tr>
 </table>
 
 <table>
@@ -85,10 +89,10 @@ The program has automated tests, and downloading and preparing a stick were trie
 ### Before you start
 
 - **A Windows PC.** The original installers it starts are Windows programs.
-- **Internet, once.** Download the package at home, then go to the car.
+- **Internet, once.** Press **Download for later** at home, then go to the car.
 - **For NBT, NBT Evo and EntryNav2:** an ENET cable and **root access over SSH**. This program does not open SSH for you.
 - **For the CIC:** a FAT32 USB stick.
-- **Coding:** some head units need it first. The project behind yours explains which.
+- **What your head unit needs first**, such as coding: the **Install** page lists it and links to the project's instructions.
 
 ### Get the program
 
@@ -128,7 +132,9 @@ package you need for it.
 
 | What happens | What to try |
 |---|---|
-| **Nothing answers at the IP address** | Check the cable and the ignition, and that SSH is open on the head unit |
+| **"This PC is not connected to the car"** | Check both ends of the ENET cable and the ignition, then wait a minute |
+| **"Nothing answers at" the IP address** | Check the ignition and the IP address. A firewall on the PC can also be the reason |
+| **"SSH is closed on it"** | Open SSH on the head unit first. The project's instructions say how |
 | **The password is not accepted** | It has to be the head unit's root password |
 | **Detect says "Unknown"** | It is not one of the supported units, or not one it knows. Do not install |
 | **My stick is not listed** | Press **Refresh**. Windows has to show it as a removable drive |
@@ -137,7 +143,8 @@ package you need for it.
 | **Windows or the antivirus warns** | The original installers are not signed. Compare the SHA-256 with the project's release page before you decide |
 | **The original installer shows an error** | Ask at the project behind it, they know their installer best |
 
-Anything else? [Open an issue](../../issues/new) with your head unit and the text from the log at the bottom of the window.
+Anything else? Press **Save problem report** and [open an issue](../../issues/new) with that file. The password is not in it, but the
+head unit's IP address and software versions are.
 
 <a name="building"></a>
 ## <img src="docs/images/icons/code.svg" width="28" align="top" alt=""> Building it
@@ -166,12 +173,15 @@ python main.py
 | `core/systems.py` | The head units, their projects and the release files to use |
 | `core/version_checker.py` | Releases, downloads and checksums |
 | `core/detector.py` | Detection over SSH, read-only |
+| `core/report.py`, `core/settings.py`, `core/updates.py` | Problem report, remembered choices, update notice |
 | `core/install_dispatcher.py` | Unpacks and starts the original installers |
 | `core/stick_preparer.py` | CIC sticks |
 | `ui/` | The window |
 | `tests/` | `python -m pytest`, after `pip install -r requirements-dev.txt` |
 
-Downloads go to `temp/<system>/` next to the program, or below `%LOCALAPPDATA%` if that folder cannot be written.
+Downloads go to `temp/<system>/` next to the program, or below `%LOCALAPPDATA%` if that folder cannot be written. The last head unit,
+IP address and stick options are remembered in `%APPDATA%\BMW-Universal-AACP-Installer`, never the password. When it starts, the program
+asks GitHub whether there is a newer version of it.
 
 </details>
 

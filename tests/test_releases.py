@@ -5,6 +5,7 @@ import json
 import pytest
 
 from core import version_checker as v
+from core.cancel import Cancelled
 from core.install_dispatcher import InstallError, prepare_installer
 from core.systems import SYSTEMS
 
@@ -95,3 +96,35 @@ def test_unsafe_zip_is_refused(monkeypatch, name):
     v.download_release("nbt", release("v1", "NBT-AndroidAuto-Installer-1-windows.zip", content=content))
     with pytest.raises(InstallError, match="Unsafe"):
         prepare_installer("nbt")
+
+
+def test_old_downloads_are_removed_and_the_current_one_stays(monkeypatch, downloads):
+    serve(monkeypatch, b"data")
+    for tag in ("1", "2"):
+        serve(monkeypatch, b"data")
+        v.download_release("nbt", release(tag, f"NBT-AndroidAuto-Installer-{tag}-windows.zip"))
+        unpacked = downloads / "nbt" / f"NBT-AndroidAuto-Installer-{tag}-windows"
+        unpacked.mkdir()
+        (unpacked / "a.exe").write_bytes(b"12345")
+    assert sum(size for _, size in v.old_downloads()) == 9
+    assert v.remove_old_downloads() == (9, 0)
+    assert sorted(p.name for p in (downloads / "nbt").iterdir()) == [
+        "NBT-AndroidAuto-Installer-2-windows", "NBT-AndroidAuto-Installer-2-windows.zip"]
+    assert v.downloaded("nbt")["tag"] == "2"
+
+
+def test_download_all_goes_on_after_a_problem(monkeypatch):
+    good = release("v1", "NBT-Evo-ID4-Installer-1.exe")
+    monkeypatch.setattr(v, "list_releases", lambda key: [good] if key == "nbt_evo" else [])
+    serve(monkeypatch, b"data")
+    assert len(v.download_all(log=lambda _: None)) == len(SYSTEMS) - 1
+    assert v.downloaded("nbt_evo")["tag"] == "v1"
+
+
+def test_cancelled_download_leaves_nothing(monkeypatch, downloads):
+    def progress(done, total):
+        raise Cancelled()
+    serve(monkeypatch, b"data")
+    with pytest.raises(Cancelled):
+        v.download_release("nbt_evo", release("v1", "NBT-Evo-ID4-Installer-1.exe"), progress)
+    assert list((downloads / "nbt_evo").iterdir()) == []

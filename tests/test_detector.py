@@ -1,11 +1,13 @@
 """Detection against a small SSH server that, like an NBT Evo, only knows hmac-sha1."""
 import socket
 import threading
+import time
 
 import paramiko
 import pytest
 
 from core import detector as d
+from core.cancel import Cancelled
 from core.detector import HeadUnit
 
 EVO = {"uname -s": "QNX", f"[ -d {d.EVO}/fs/sda0 ]": "", f"[ -d {d.EVO}/fs/sda0/opt/hmi/ID4 ]": "",
@@ -77,6 +79,43 @@ def server(monkeypatch):
 
 def test_over_ssh(server):
     assert d.detect_head_unit("127.0.0.1", "right", lambda _: None).unit is HeadUnit.NBT_EVO_ID4
+
+
+def test_reports_what_it_looked_at():
+    facts = d.identify(runner(NBT)).facts
+    assert facts[0].startswith("Result: NBT") and "uname -s -> 0 QNX" in facts
+
+
+def test_not_an_ip_address():
+    with pytest.raises(d.DetectError, match="not an IP address"):
+        d.detect_head_unit("my car", "x")
+
+
+def test_ssh_closed(monkeypatch):
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    monkeypatch.setattr(d, "SSH_PORTS", (port,))
+    with pytest.raises(d.DetectError, match="SSH is closed"):
+        d.detect_head_unit("127.0.0.1", "x")
+
+
+@pytest.mark.parametrize("local, text", [(None, "not connected to the car"), ("192.168.1.5", "not connected to the car"),
+                                         ("169.254.3.4", "nothing answers")])
+def test_cable_or_address(monkeypatch, local, text):
+    monkeypatch.setattr(d, "_local_address", lambda host: local)
+    assert text in d._why_not("169.254.199.99", refused=False)
+
+
+def test_cancel_ends_a_silent_connection(monkeypatch):
+    """A device that accepts the connection and then says nothing."""
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        monkeypatch.setattr(d, "SSH_PORTS", (silent.getsockname()[1],))
+        cancel = d.Cancel()
+        threading.Timer(0.5, cancel.set).start()
+        begin = time.monotonic()
+        with pytest.raises(Cancelled):
+            d.detect_head_unit("127.0.0.1", "x", lambda _: None, cancel)
+        assert time.monotonic() - begin < 5
 
 
 def test_wrong_password(server):

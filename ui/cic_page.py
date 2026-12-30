@@ -53,6 +53,8 @@ class CicPage(QWidget):
         row.addWidget(self.open_combo)
         row.addStretch()
         layout.addWidget(self.options)
+        self.side_combo.setCurrentIndex(1 if window.remembered["right_hand"] else 0)
+        self.open_combo.setCurrentIndex(0 if window.remembered["auto_open"] else 1)
         self.menu_radio.toggled.connect(self.options.setEnabled)
 
         row = QHBoxLayout()
@@ -139,7 +141,6 @@ class CicPage(QWidget):
             self.window_.say("The stick is ready and every file was read back. Eject it in Windows before you unplug it.")
             for note in notes:
                 self.window_.say(note)
-            self.window_.refresh_versions()
             if notes:
                 QMessageBox.warning(self, "The stick is ready. Please note", "\n\n".join(notes))
 

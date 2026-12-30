@@ -36,6 +36,7 @@ def main():
     app.setOrganizationName("Incoo")
     window = MainWindow()
     window.show()
+    window.check_for_update()
     sys.exit(app.exec())
 
 

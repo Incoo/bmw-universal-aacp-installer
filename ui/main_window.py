@@ -1,15 +1,21 @@
 """BMW Universal AACP Installer: main window. Install · CIC USB stick · Payload versions · About"""
+from datetime import datetime
+from pathlib import Path
+
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QComboBox, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QProgressBar,
+    QComboBox, QFileDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QProgressBar,
     QPushButton, QScrollArea, QTabWidget, QTextEdit, QVBoxLayout, QWidget
 )
 
+from core import report, settings
 from core import version_checker as versions
-from core.detector import DEFAULT_HOST, HeadUnit, detect_head_unit
+from core.cancel import Cancel
+from core.detector import HeadUnit, detect_head_unit
 from core.install_dispatcher import launch, prepare_installer
 from core.systems import GUIDE, STICK, SYSTEMS
+from core.updates import newer_version
 from core.version import CREDITS, INSTALLER_AUTHOR, INSTALLER_URL, VERSION
 from ui.cic_page import CicPage
 from ui.theme import STYLESHEET
@@ -41,7 +47,11 @@ class MainWindow(QMainWindow):
         self.resize(1000, 780)
         self.setStyleSheet(STYLESHEET)
         self.worker = None
+        self.update_worker = None
+        self.lines = []             # the activity, with times
+        self.facts = []             # what the last Detect looked at
         self.releases = {}          # key: what GitHub had at the last check
+        self.remembered = settings.load()
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -49,9 +59,16 @@ class MainWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
+        self.update_note = QLabel()
+        self.update_note.setObjectName("update")
+        self.update_note.setTextFormat(Qt.RichText)
+        self.update_note.setOpenExternalLinks(True)
+        self.update_note.hide()
+        root.addWidget(self.update_note)
+
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
-        self.install_page = self._build_install_tab()
+        self.install_page = scrollable(self._build_install_tab())
         self.cic_page = scrollable(CicPage(self))
         self.versions_page = self._build_versions_tab()
         self.tabs.addTab(self.install_page, "Install")
@@ -70,6 +87,16 @@ class MainWindow(QMainWindow):
         self.progress.setFixedHeight(4)
         self.progress.setRange(0, 1)
         box.addWidget(self.progress)
+        row = QHBoxLayout()
+        row.addWidget(muted("Activity"), 1)
+        self.cancel_btn = QPushButton("Cancel")
+        self.cancel_btn.clicked.connect(self.on_cancel)
+        self.cancel_btn.setEnabled(False)
+        row.addWidget(self.cancel_btn)
+        self.report_btn = QPushButton("Save problem report…")
+        self.report_btn.clicked.connect(self.on_report)
+        row.addWidget(self.report_btn)
+        box.addLayout(row)
         self.log_view = QTextEdit()
         self.log_view.setReadOnly(True)
         self.log_view.setFixedHeight(96)
@@ -84,21 +111,24 @@ class MainWindow(QMainWindow):
     # Background jobs: one at a time
     # ------------------------------------------------------------------
     def say(self, text: str):
+        self.lines.append(f"{datetime.now():%H:%M:%S}  {text}")
         self.log_view.append(text)
 
-    def start(self, title: str, job, done):
-        """Run job(log, progress) in the background, then done(result) in the window."""
+    def start(self, title: str, job, done, cancel: Cancel = None):
+        """Run job(log, progress) in the background, then done(result) in the window. With cancel it can be stopped."""
         if self.worker is not None:
             return
         self.say(title)
         self.tabs.setEnabled(False)
+        self.cancel_btn.setEnabled(cancel is not None)
         self.progress.setRange(0, 0)
-        self.worker = Worker(job, self)
+        outcome = {}
+        self.worker = Worker(job, self, cancel)
         self.worker.log.connect(self.say)
         self.worker.progress.connect(self._on_progress)
-        self.worker.done.connect(done)
-        self.worker.failed.connect(self._on_failed)
-        self.worker.finished.connect(self._on_finished)
+        self.worker.done.connect(lambda result: outcome.update(result=result))
+        self.worker.failed.connect(lambda text: outcome.update(error=text))
+        self.worker.finished.connect(lambda: self._on_finished(outcome, done))
         self.worker.start()
 
     def _on_progress(self, done: int, total: int):
@@ -109,17 +139,72 @@ class MainWindow(QMainWindow):
         self.say("Error: " + text)
         QMessageBox.warning(self, "That did not work", text)
 
-    def _on_finished(self):
+    def _on_finished(self, outcome: dict, done):
         self.worker.deleteLater()
         self.worker = None
         self.progress.setRange(0, 1)
         self.progress.reset()
+        self.cancel_btn.setEnabled(False)
         self.tabs.setEnabled(True)
+        self.refresh_versions()
+        if "result" in outcome:
+            done(outcome["result"])
+        elif "error" in outcome:
+            self._on_failed(outcome["error"])
+        else:
+            self.say("Cancelled.")
+
+    def on_cancel(self):
+        if self.worker is not None and self.worker.cancel:
+            self.cancel_btn.setEnabled(False)
+            self.say("Cancelling…")
+            self.worker.cancel.set()
 
     def closeEvent(self, event):
         if self.worker is not None:
-            self.say("Please wait until this step has finished.")
+            self.say("Please wait until this step has finished, or cancel it.")
             event.ignore()
+            return
+        self.remember()
+        if self.update_worker is not None:
+            self.hide()
+            self.update_worker.wait()       # a few seconds at most, its request has a time limit
+
+    def remember(self):
+        cic = self.cic_page.widget()
+        settings.save({"system": self.target().key, "host": self.ip_edit.text().strip(),
+                       "right_hand": cic.side_combo.currentIndex() == 1, "auto_open": cic.open_combo.currentIndex() == 0})
+
+    def check_for_update(self):
+        """Quietly, when the program starts. Without internet nothing is shown."""
+        def done(found):
+            if found:
+                self.update_note.setText(f"Version {found['tag']} of this program is available. "
+                                         f"<a href='{found['url']}' style='color:#8db8ff;'>Open the download page</a>")
+                self.update_note.show()
+
+        def finished():
+            self.update_worker = None
+
+        self.update_worker = Worker(lambda log, progress: newer_version(), self)
+        self.update_worker.done.connect(done)
+        self.update_worker.finished.connect(finished)
+        self.update_worker.start()
+
+    def on_report(self):
+        name = Path.home() / f"bmw-installer-report-{datetime.now():%Y%m%d-%H%M}.txt"
+        path, _ = QFileDialog.getSaveFileName(self, "Save problem report", str(name), "Text (*.txt)")
+        if not path:
+            return
+        try:
+            Path(path).write_text(report.build("\n".join(self.lines), self.facts, [self.pass_edit.text()]),
+                                  encoding="utf-8")
+        except OSError as e:
+            self._on_failed(f"The report could not be saved: {e}")
+            return
+        self.say(f"Report saved: {path}")
+        QMessageBox.information(self, "Report saved", "The password is not in it, but the head unit's IP address and "
+                                "software versions are. Read it before you attach it to an issue on GitHub.")
 
     # ------------------------------------------------------------------
     # Install
@@ -135,17 +220,23 @@ class MainWindow(QMainWindow):
         self.system_combo = QComboBox()
         for system in SYSTEMS.values():
             self.system_combo.addItem(system.label, system.key)
+        self.system_combo.setCurrentIndex(max(0, self.system_combo.findData(self.remembered["system"])))
         self.system_combo.currentIndexChanged.connect(self.on_target)
         box.addWidget(self.system_combo)
         self.target_note = muted("")
         box.addWidget(self.target_note)
+        self.needs = QLabel()
+        self.needs.setTextFormat(Qt.RichText)
+        self.needs.setWordWrap(True)
+        self.needs.setOpenExternalLinks(True)
+        box.addWidget(self.needs)
         layout.addWidget(group)
 
         group = QGroupBox("Not sure? Detect it over ENET")
         box = QVBoxLayout(group)
         row = QHBoxLayout()
         row.addWidget(QLabel("IP address:"))
-        self.ip_edit = QLineEdit(DEFAULT_HOST)
+        self.ip_edit = QLineEdit(self.remembered["host"])
         row.addWidget(self.ip_edit, 1)
         row.addSpacing(8)
         row.addWidget(QLabel("Root password:"))
@@ -162,6 +253,11 @@ class MainWindow(QMainWindow):
 
         row = QHBoxLayout()
         row.addStretch()
+        self.later_btn = QPushButton("Download for later")
+        self.later_btn.setMinimumHeight(38)
+        self.later_btn.setToolTip("Gets the package now, so that you need no internet at the car")
+        self.later_btn.clicked.connect(self.on_download_for_later)
+        row.addWidget(self.later_btn)
         self.install_btn = QPushButton()
         self.install_btn.setProperty("primary", True)
         self.install_btn.setMinimumSize(200, 38)
@@ -188,11 +284,16 @@ class MainWindow(QMainWindow):
             button = "Install / Update"
         self.target_note.setText(note)
         self.install_btn.setText(button)
+        self.needs.setText("<b>Check first</b><br>" + "<br>".join("•&nbsp; " + need for need in system.needs)
+                           + f"<br><a href='{system.guide_url}' style='color:#8db8ff;'>The project's instructions</a>")
 
     def on_detect(self):
         host, password = self.ip_edit.text().strip(), self.pass_edit.text()
 
+        cancel = Cancel()
+
         def done(found):
+            self.facts = found.facts
             self.say(f"Detected: {found.unit.value}")
             key = DETECTED.get(found.unit)
             if key:
@@ -206,7 +307,7 @@ class MainWindow(QMainWindow):
                 self.say("None of the supported projects is made for this head unit. Do not install.")
 
         self.start(f"Looking for a head unit at {host}…",
-                   lambda log, progress: detect_head_unit(host, password, log), done)
+                   lambda log, progress: detect_head_unit(host, password, log, cancel), done, cancel)
 
     def on_install(self):
         system = self.target()
@@ -214,7 +315,7 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentWidget(self.cic_page)
             return
         if system.method == GUIDE:
-            QDesktopServices.openUrl(QUrl(system.url + "#readme"))
+            QDesktopServices.openUrl(QUrl(system.guide_url))
             return
 
         def job(log, progress):
@@ -222,7 +323,6 @@ class MainWindow(QMainWindow):
             return prepare_installer(system.key)
 
         def done(program):
-            self.refresh_versions()
             tag = versions.downloaded(system.key)["tag"]
             if QMessageBox.question(
                     self, "Start the installer",
@@ -238,7 +338,24 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 self._on_failed(str(e))
 
-        self.start(f"Getting the installer for {system.label}…", job, done)
+        self.start(f"Getting the installer for {system.label}…", job, done, Cancel())
+
+    def on_download_for_later(self):
+        system = self.target()
+
+        def job(log, progress):
+            releases = versions.list_releases(system.key)
+            best, entry = versions.recommended(releases), versions.downloaded(system.key)
+            if best is None:
+                raise versions.DownloadError(f"No release with a file for {system.label} was found.")
+            if entry is None or entry["tag"] != best["tag"]:
+                log(f"Downloading {best['tag']}…")
+                versions.download_release(system.key, best, progress, log)
+            versions.verified_file(system.key)
+            return best["tag"]
+
+        self.start(f"Getting {system.label} for later…", job, lambda tag: self.say(
+            f"{system.label} {tag} is on this PC. You need no internet for it at the car."), Cancel())
 
     # ------------------------------------------------------------------
     # Payload versions
@@ -283,6 +400,17 @@ class MainWindow(QMainWindow):
         grid.setColumnStretch(2, 1)
         layout.addWidget(card)
         layout.addWidget(muted("\"On the car\" is filled in by Detect, for NBT and NBT Evo ID4."))
+        row = QHBoxLayout()
+        self.old_label = muted("")
+        row.addWidget(self.old_label, 1)
+        self.clean_btn = QPushButton("Remove old downloads…")
+        self.clean_btn.clicked.connect(self.on_clean)
+        row.addWidget(self.clean_btn)
+        everything = QPushButton("Download everything")
+        everything.setToolTip("The recommended version for every head unit, to have them without internet")
+        everything.clicked.connect(self.on_download_all)
+        row.addWidget(everything)
+        layout.addLayout(row)
         layout.addStretch()
         return page
 
@@ -290,6 +418,30 @@ class MainWindow(QMainWindow):
         for key, cells in self.version_rows.items():
             entry = versions.downloaded(key)
             cells["local"].setText(entry["tag"] if entry else "nothing yet")
+        size = sum(size for _, size in versions.old_downloads())
+        self.old_label.setText(f"Old downloads: {size / 1024 ** 2:.0f} MB" if size else "No old downloads.")
+        self.clean_btn.setEnabled(size > 0)
+
+    def on_clean(self):
+        old = versions.old_downloads()
+        names = "\n".join(path.name for path, _ in old[:12]) + (f"\nand {len(old) - 12} more" if len(old) > 12 else "")
+        if QMessageBox.question(self, "Remove old downloads",
+                                f"Delete these? The current downloads stay.\n\n{names}") != QMessageBox.Yes:
+            return
+        freed, failed = versions.remove_old_downloads()
+        self.say(f"Removed old downloads: {freed / 1024 ** 2:.0f} MB." + (
+            f" {failed} could not be removed. Is an installer still open?" if failed else ""))
+        self.refresh_versions()
+
+    def on_download_all(self):
+        def done(problems):
+            for problem in problems:
+                self.say(problem)
+            self.say("Not everything could be downloaded." if problems else
+                     "Everything is on this PC. You need no internet at the car.")
+
+        self.start("Getting the recommended version for every head unit…",
+                   lambda log, progress: versions.download_all(progress, log), done, Cancel())
 
     def on_check_versions(self):
         def done(result):
@@ -319,11 +471,10 @@ class MainWindow(QMainWindow):
         release = self.releases[key][self.version_rows[key]["online"].currentIndex()]
 
         def done(path):
-            self.refresh_versions()
             self.say(f"Saved {path}")
 
         self.start(f"Downloading {SYSTEMS[key].label} {release['tag']}…",
-                   lambda log, progress: versions.download_release(key, release, progress, log), done)
+                   lambda log, progress: versions.download_release(key, release, progress, log), done, Cancel())
 
     # ------------------------------------------------------------------
     # About

@@ -7,6 +7,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from core import version_checker  # noqa: E402
+from core.cancel import Cancel  # noqa: E402
+from ui import main_window  # noqa: E402
 from ui.main_window import MainWindow  # noqa: E402
 
 
@@ -45,3 +47,37 @@ def test_a_failed_job_is_shown_and_the_window_goes_on(window):
     window.wait()
     assert "no luck" in window.log_view.toPlainText()
     assert window.tabs.isEnabled()
+
+
+def test_cancel_stops_a_job(window):
+    cancel = Cancel()
+
+    def job(log, progress):
+        while True:
+            progress(1, 2)
+
+    window.start("Working…", job, lambda _: pytest.fail("it was cancelled"), cancel)
+    assert window.cancel_btn.isEnabled()
+    window.cancel_btn.click()
+    window.wait()
+    assert "Cancelled." in window.log_view.toPlainText() and not window.cancel_btn.isEnabled()
+
+
+def test_report_is_saved_without_the_password(window, monkeypatch, tmp_path):
+    path = tmp_path / "report.txt"
+    monkeypatch.setattr(main_window.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    window.pass_edit.setText("hunter2")
+    window.say("tried hunter2")
+    window.on_report()
+    text = path.read_text(encoding="utf-8")
+    assert "Ready." in text and "hunter2" not in text
+
+
+def test_choices_are_remembered(window, monkeypatch, tmp_path):
+    monkeypatch.setattr(main_window.settings, "settings_file", lambda: tmp_path / "settings.json")
+    window.system_combo.setCurrentIndex(window.system_combo.findData("cic"))
+    window.cic_page.widget().side_combo.setCurrentIndex(1)
+    window.close()
+    again = MainWindow()
+    assert again.target().key == "cic" and again.cic_page.widget().side_combo.currentIndex() == 1

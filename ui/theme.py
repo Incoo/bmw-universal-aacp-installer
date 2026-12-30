@@ -161,6 +161,10 @@ QFrame#card {
     border: 1px solid #2e333c;
     border-radius: 8px;
 }
+QLabel#update {
+    background: #1f3a66;
+    padding: 9px 24px;
+}
 QFrame#footer {
     background: #12151a;
     border-top: 1px solid #2e333c;

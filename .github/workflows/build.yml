@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:        # a newer push replaces a build that is still waiting; a release is never stopped
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   build:
     runs-on: windows-latest

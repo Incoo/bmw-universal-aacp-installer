@@ -2,8 +2,10 @@
 import hashlib
 import json
 import re
+import shutil
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -57,13 +59,14 @@ def recommended(releases: list[dict]) -> Optional[dict]:
 
 def check_all() -> dict:
     """{key: {"releases": [...], "error": text or None}}: one project failing does not hide the others."""
-    result = {}
-    for key in SYSTEMS:
+    def one(key):
         try:
-            result[key] = {"releases": list_releases(key), "error": None}
+            return {"releases": list_releases(key), "error": None}
         except DownloadError as e:
-            result[key] = {"releases": [], "error": str(e)}
-    return result
+            return {"releases": [], "error": str(e)}
+
+    with ThreadPoolExecutor(len(SYSTEMS)) as pool:
+        return dict(zip(SYSTEMS, pool.map(one, SYSTEMS)))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -123,7 +126,7 @@ def download_release(key: str, release: dict, progress: Optional[Callable[[int, 
     dest, part = folder / asset["name"], folder / (asset["name"] + ".part")
     digest, got = hashlib.sha256(), 0
     try:
-        with urllib.request.urlopen(urllib.request.Request(asset["url"], headers=HEADERS), timeout=60) as resp, \
+        with urllib.request.urlopen(urllib.request.Request(asset["url"], headers=HEADERS), timeout=30) as resp, \
                 open(part, "wb") as f:
             while chunk := resp.read(64 * 1024):
                 f.write(chunk)
@@ -160,3 +163,51 @@ def ensure_downloaded(key: str, progress=None, log: Callable[[str], None] = prin
         log(f"Downloading {SYSTEMS[key].label} {release['tag']}…")
         download_release(key, release, progress, log)
     return verified_file(key)
+
+
+def download_all(progress=None, log: Callable[[str], None] = print) -> list[str]:
+    """The recommended release for every system, to have them without internet. Returns what did not work."""
+    problems = []
+    for key, info in check_all().items():
+        label, release = SYSTEMS[key].label, recommended(info["releases"])
+        if release is None:
+            problems.append(f"{label}: {info['error'] or 'no release'}")
+            continue
+        entry = downloaded(key)
+        if entry and entry["tag"] == release["tag"]:
+            log(f"{label} {release['tag']} is already here.")
+            continue
+        log(f"Downloading {label} {release['tag']}…")
+        try:
+            download_release(key, release, progress, log)
+        except DownloadError as e:
+            problems.append(f"{label}: {e}")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+def _size(path: Path) -> int:
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) if path.is_dir() else path.stat().st_size
+
+
+def old_downloads() -> list[tuple[Path, int]]:
+    """Files and unpacked folders of earlier versions, with their size. The current download is never in it."""
+    found = []
+    for key in SYSTEMS:
+        folder, entry = downloads_dir() / key, downloaded(key)
+        keep = {entry["path"], entry["path"].with_suffix("")} if entry else set()
+        if folder.is_dir():
+            found += [(path, _size(path)) for path in sorted(folder.iterdir()) if path not in keep]
+    return found
+
+
+def remove_old_downloads() -> tuple[int, int]:
+    """(bytes freed, entries that could not be removed, for example because an installer is still open)"""
+    freed = failed = 0
+    for path, size in old_downloads():
+        try:
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+            freed += size
+        except OSError:
+            failed += 1
+    return freed, failed

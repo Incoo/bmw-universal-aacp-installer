@@ -1,6 +1,6 @@
 """
 Version checker for NBT, NBT Evo ID4, and CIC releases on GitHub.
-Supports listing releases and downloading assets.
+Supports listing releases and downloading assets into the installer.
 """
 import json
 import urllib.request
@@ -105,6 +105,43 @@ def check_all() -> dict:
                 "releases": [],
             }
     return result
+
+
+def payloads_dir() -> Path:
+    """Return the payloads directory, handling PyInstaller frozen EXE."""
+    import sys
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS) / "payloads"
+    return Path(__file__).parent.parent / "payloads"
+
+
+def stored_version_path() -> Path:
+    return payloads_dir() / "versions.json"
+
+
+def load_stored_versions() -> dict:
+    """Return the versions currently stored in the installer (after downloads)."""
+    p = stored_version_path()
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return dict(BUNDLED)
+
+
+def save_stored_version(key: str, version: str) -> None:
+    data = load_stored_versions()
+    data[key] = version
+    p = stored_version_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def payload_download_dir(key: str) -> Path:
+    d = payloads_dir() / key / "downloaded"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
 def download_asset(url: str, dest: Path, progress: Optional[Callable[[int, int], None]] = None) -> bool:

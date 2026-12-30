@@ -1,127 +1,141 @@
 """
-NBT screen theme — matches the real BMW NBT main menu.
-Dark black, orange selection bar, thin separators, status bar.
+Modern dark theme for the BMW Universal AACP Installer.
+Clean, professional, and easy to scan.
 """
-NBT_STYLESHEET = """
+
+STYLESHEET = """
 QMainWindow, QWidget {
-    background-color: #000000;
-    color: #ffffff;
-    font-family: \"Segoe UI\", \"BMW Type\", \"Helvetica Neue\", Arial, sans-serif;
-    font-size: 14px;
+    background-color: #1a1d23;
+    color: #e8eaed;
+    font-family: \"Segoe UI\", \"Inter\", \"Helvetica Neue\", Arial, sans-serif;
+    font-size: 13px;
 }
 
-/* Menu list — NBT style */
-QListWidget {
-    background: transparent;
+/* Top tabs */
+QTabWidget::pane {
     border: none;
-    outline: none;
-    color: #e0e0e0;
-    font-size: 15px;
+    background: #1a1d23;
 }
-QListWidget::item {
-    padding: 8px 16px;
+QTabBar::tab {
+    background: #23272f;
+    color: #9aa0a6;
+    padding: 10px 22px;
+    margin-right: 2px;
     border: none;
-    border-bottom: 1px solid #2a2a2a;
-    margin: 0;
-    min-height: 28px;
-}
-QListWidget::item:selected {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-        stop:0 #ff6a00, stop:0.35 #ff3c00, stop:0.7 #c41e00, stop:1 #3a0000);
-    color: #ffffff;
-    border-bottom: 1px solid #2a2a2a;
-}
-QListWidget::item:hover:!selected {
-    background: #111111;
-}
-
-/* Group boxes */
-QGroupBox {
-    background: #0a0a0a;
-    border: 1px solid #222;
-    border-radius: 0;
-    margin-top: 14px;
-    padding: 12px 10px 10px 10px;
+    border-bottom: 2px solid transparent;
     font-weight: 500;
-    color: #ccc;
+}
+QTabBar::tab:selected {
+    background: #1a1d23;
+    color: #ffffff;
+    border-bottom: 2px solid #4c8dff;
+}
+QTabBar::tab:hover:!selected {
+    color: #c5c9ce;
+    background: #2a2f38;
+}
+
+/* Group boxes as cards */
+QGroupBox {
+    background: #23272f;
+    border: 1px solid #2e333c;
+    border-radius: 8px;
+    margin-top: 16px;
+    padding: 16px 14px 14px 14px;
+    font-weight: 600;
+    color: #e8eaed;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 4px;
-    color: #ff6a00;
-}
-
-/* Buttons */
-QPushButton {
-    background: #1a1a1a;
-    color: #fff;
-    border: 1px solid #333;
-    border-radius: 2px;
-    padding: 8px 16px;
+    left: 12px;
+    padding: 0 6px;
+    color: #a8b0b8;
     font-weight: 500;
-    min-height: 28px;
-}
-QPushButton:hover {
-    background: #2a2a2a;
-    border-color: #ff6a00;
-}
-QPushButton:pressed {
-    background: #ff3c00;
-    border-color: #ff3c00;
-}
-QPushButton:disabled {
-    background: #111;
-    color: #555;
-    border-color: #222;
-}
-QPushButton[primary=\"true\"] {
-    background: #ff3c00;
-    border-color: #ff3c00;
-    color: #fff;
-}
-QPushButton[primary=\"true\"]:hover {
-    background: #ff6a00;
 }
 
 /* Inputs */
 QLineEdit, QComboBox, QTextEdit {
-    background: #0a0a0a;
-    color: #fff;
-    border: 1px solid #2a2a2a;
-    border-radius: 2px;
-    padding: 6px 8px;
-    selection-background-color: #ff3c00;
+    background: #16191e;
+    border: 1px solid #3a3f48;
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #e8eaed;
+    selection-background-color: #4c8dff;
 }
 QLineEdit:focus, QComboBox:focus, QTextEdit:focus {
-    border: 1px solid #ff6a00;
+    border: 1px solid #4c8dff;
 }
-QComboBox::drop-down { border: none; width: 18px; }
+QComboBox::drop-down {
+    border: none;
+    width: 20px;
+}
 QComboBox QAbstractItemView {
-    background: #0a0a0a;
-    color: #fff;
-    selection-background-color: #ff3c00;
-    border: 1px solid #2a2a2a;
+    background: #23272f;
+    border: 1px solid #3a3f48;
+    selection-background-color: #4c8dff;
 }
 
-QLabel { color: #fff; background: transparent; }
-
-QProgressBar {
-    background: #0a0a0a;
-    border: 1px solid #222;
-    border-radius: 2px;
-    text-align: center;
-    color: #fff;
-    height: 12px;
+/* Buttons */
+QPushButton {
+    background: #2e333c;
+    border: 1px solid #3a3f48;
+    border-radius: 6px;
+    padding: 8px 16px;
+    color: #e8eaed;
+    font-weight: 500;
 }
-QProgressBar::chunk { background: #ff3c00; }
+QPushButton:hover {
+    background: #3a3f48;
+}
+QPushButton:pressed {
+    background: #23272f;
+}
+QPushButton:disabled {
+    color: #5c6370;
+    background: #23272f;
+}
+QPushButton[primary=\"true\"] {
+    background: #4c8dff;
+    border: none;
+    color: #ffffff;
+    font-weight: 600;
+}
+QPushButton[primary=\"true\"]:hover {
+    background: #6aa1ff;
+}
+QPushButton[primary=\"true\"]:pressed {
+    background: #3a7be0;
+}
 
-QScrollBar:vertical { background: #000; width: 6px; }
-QScrollBar::handle:vertical { background: #333; border-radius: 3px; min-height: 16px; }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+/* Labels */
+QLabel {
+    color: #e8eaed;
+}
+QLabel[muted=\"true\"] {
+    color: #9aa0a6;
+}
 
-QRadioButton { color: #fff; spacing: 8px; }
-QRadioButton::indicator { width: 14px; height: 14px; }
-QRadioButton::indicator:unchecked { border: 2px solid #444; border-radius: 7px; background: #000; }
-QRadioButton::indicator:checked { border: 2px solid #ff6a00; border-radius: 7px; background: #ff3c00; }
+/* Status / log */
+QTextEdit {
+    font-family: \"Cascadia Mono\", \"Consolas\", \"Menlo\", monospace;
+    font-size: 12px;
+}
+
+/* Scrollbars */
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 0;
+}
+QScrollBar::handle:vertical {
+    background: #3a3f48;
+    border-radius: 4px;
+    min-height: 30px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #4a505a;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0;
+}
 """

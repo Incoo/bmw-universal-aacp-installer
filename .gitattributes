@@ -1,0 +1,2 @@
+# valinet's installer is checksum-verified byte-for-byte: never convert line endings or otherwise munge it
+vendor/nbt-aacp/** -text
